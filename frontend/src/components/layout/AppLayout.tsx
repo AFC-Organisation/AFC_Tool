@@ -6,9 +6,11 @@ interface AppLayoutProps {
   children: React.ReactNode;
   title: string;
   subtitle?: string;
+  /** Optional buttons rendered right in the header. */
+  actions?: React.ReactNode;
 }
 
-export function AppLayout({ children, title, subtitle }: AppLayoutProps) {
+export function AppLayout({ children, title, subtitle, actions }: AppLayoutProps) {
   return (
     <div className="min-h-screen bg-zinc-50/60">
       <Sidebar />
@@ -24,7 +26,7 @@ export function AppLayout({ children, title, subtitle }: AppLayoutProps) {
       />
       {/* Main content: offset for sidebar */}
       <div className="pl-64 print:pl-0">
-        <Header title={title} subtitle={subtitle} />
+        <Header title={title} subtitle={subtitle} actions={actions} />
         <main className="px-8 py-8 print:px-0">{children}</main>
       </div>
     </div>

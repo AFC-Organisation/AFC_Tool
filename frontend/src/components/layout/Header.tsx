@@ -15,9 +15,10 @@ import { Separator } from '@/components/ui/separator';
 interface HeaderProps {
   title: string;
   subtitle?: string;
+  actions?: React.ReactNode;
 }
 
-export function Header({ title, subtitle }: HeaderProps) {
+export function Header({ title, subtitle, actions }: HeaderProps) {
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
@@ -58,7 +59,8 @@ export function Header({ title, subtitle }: HeaderProps) {
       </div>
 
       {/* Right section */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3">
+        {actions}
         <Separator orientation="vertical" className="h-6" />
 
         {/* User dropdown */}

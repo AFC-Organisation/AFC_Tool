@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTicketTailorEvents } from "@/hooks/useTicketTailorEvents";
+import { useOpenFeedbackForms } from "@/hooks/useFeedbackForms";
+import { feedbackPublicUrl } from "@/lib/feedback";
+import { formatDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { PREVIEW_SIZE, SAMPLE_DATA, contrastRatio, isLight, normalizeHex } from "@/lib/qr/brand";
 import { exportQr, type ExportExt } from "@/lib/qr/exportQr";
@@ -37,6 +41,7 @@ const EMPTY_FIELDS: PayloadFields = {
   emailSubject: "",
   emailBody: "",
   ticketTailorEventId: "",
+  feedbackFormId: "",
 };
 
 const KINDS: { id: Kind; label: string }[] = [
@@ -46,6 +51,7 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "event", label: "Event" },
   { id: "workshop", label: "Workshop" },
   { id: "project", label: "Project" },
+  { id: "feedback", label: "Feedbackformulier" },
   { id: "tickettailor", label: "TicketTailor" },
 ];
 
@@ -145,7 +151,11 @@ function formatTtOptionLabel(event: TicketTailorEvent) {
 }
 
 export default function QRPage() {
-  const [kind, setKind] = useState<Kind>(() => loadSettings()?.kind ?? "url");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedFeedbackId = searchParams.get("feedback");
+  const [kind, setKind] = useState<Kind>(() =>
+    requestedFeedbackId ? "feedback" : (loadSettings()?.kind ?? "url"),
+  );
   const [fields, setFields] = useState<PayloadFields>(EMPTY_FIELDS);
   const [appearance, setAppearance] = useState<Appearance>(
     () => loadSettings()?.appearance ?? DEFAULT_APPEARANCE,
@@ -168,6 +178,41 @@ export default function QRPage() {
     error: ttError,
     refetch: refetchTt,
   } = useTicketTailorEvents(ttEnabled);
+
+  // ── Feedbackformulieren: enkel gepubliceerd én sluitingsdatum nog niet voorbij ──
+  const fbEnabled = kind === "feedback";
+  const {
+    forms: openFeedbackForms,
+    loading: fbLoading,
+    error: fbError,
+    refetch: refetchFb,
+  } = useOpenFeedbackForms(fbEnabled);
+
+  // Voorselectie via /qr?feedback=<id> (knop "QR" op de Feedback-pagina)
+  useEffect(() => {
+    if (!requestedFeedbackId || fbLoading || openFeedbackForms.length === 0) return;
+    const form = openFeedbackForms.find((f) => f.id === requestedFeedbackId);
+    if (form) {
+      setFields((current) => ({
+        ...current,
+        feedbackFormId: form.id,
+        url: feedbackPublicUrl(form.slug),
+      }));
+      setAppearance((current) =>
+        current.caption.trim() ? current : { ...current, caption: form.titel.slice(0, 60) },
+      );
+    }
+    setSearchParams({}, { replace: true });
+  }, [requestedFeedbackId, fbLoading, openFeedbackForms, setSearchParams]);
+
+  // Selectie wissen als het formulier ondertussen gesloten/verwijderd is
+  useEffect(() => {
+    if (!fbEnabled || fbLoading || !fields.feedbackFormId) return;
+    const selected = openFeedbackForms.find((f) => f.id === fields.feedbackFormId);
+    if (!selected || new Date(selected.closes_at).getTime() <= Date.now()) {
+      setFields((current) => ({ ...current, feedbackFormId: "", url: "" }));
+    }
+  }, [fbEnabled, fbLoading, openFeedbackForms, fields.feedbackFormId]);
 
   const publishedTtEvents = useMemo(
     () => ttEvents.filter((event) => event.status === "published"),
@@ -328,6 +373,18 @@ export default function QRPage() {
 
   function patchFields(patch: Partial<PayloadFields>) {
     setFields((current) => ({ ...current, ...patch }));
+  }
+
+  function onSelectFeedbackForm(formId: string) {
+    const form = openFeedbackForms.find((item) => item.id === formId);
+    if (!form) {
+      patchFields({ feedbackFormId: "", url: "" });
+      return;
+    }
+    patchFields({ feedbackFormId: form.id, url: feedbackPublicUrl(form.slug) });
+    if (!appearance.caption.trim()) {
+      patchAppearance({ caption: form.titel.slice(0, 60) });
+    }
   }
 
   function onSelectTicketTailorEvent(eventId: string) {
@@ -551,6 +608,62 @@ export default function QRPage() {
                   Van zodra de ticketing geïmplementeerd wordt, kun je hier automatisch een QR-code
                   genereren voor workshops.
                 </p>
+              )}
+              {kind === "feedback" && (
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="qr-feedback-form">Actief feedbackformulier</Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={fbLoading}
+                        onClick={() => void refetchFb()}
+                        className="text-slate-500"
+                      >
+                        Vernieuwen
+                      </Button>
+                    </div>
+                    <select
+                      id="qr-feedback-form"
+                      className={controlClass}
+                      value={fields.feedbackFormId}
+                      disabled={fbLoading || Boolean(fbError)}
+                      onChange={(event) => onSelectFeedbackForm(event.target.value)}
+                    >
+                      <option value="">
+                        {fbLoading
+                          ? "Formulieren laden…"
+                          : openFeedbackForms.length === 0
+                            ? "Geen open feedbackformulieren"
+                            : "Kies een formulier…"}
+                      </option>
+                      {openFeedbackForms.map((form) => (
+                        <option key={form.id} value={form.id}>
+                          {form.titel} · open tot {formatDateTime(form.closes_at)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {fbError && <p className={cn("text-sm", toneClass("error"))}>{fbError}</p>}
+
+                  {!fbError && !fbLoading && openFeedbackForms.length === 0 && (
+                    <p className={cn("text-sm", toneClass("hint"))}>
+                      Er zijn geen gepubliceerde formulieren waarvan de sluitingsdatum nog niet voorbij is.{" "}
+                      <Link to="/feedback" className="underline">
+                        Naar Feedback
+                      </Link>
+                    </p>
+                  )}
+
+                  {fields.feedbackFormId && fields.url && (
+                    <p className="text-xs break-all text-slate-500">QR-link: {fields.url}</p>
+                  )}
+
+                  <p className={cn("text-sm", toneClass(fieldTone))}>{fieldMessage}</p>
+                </div>
               )}
             </CardContent>
           </Card>

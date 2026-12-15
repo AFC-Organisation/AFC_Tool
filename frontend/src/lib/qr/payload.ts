@@ -5,6 +5,7 @@ export type Kind =
   | "event"
   | "workshop"
   | "project"
+  | "feedback"
   | "tickettailor";
 
 export type PayloadFields = {
@@ -14,6 +15,7 @@ export type PayloadFields = {
   emailSubject: string;
   emailBody: string;
   ticketTailorEventId: string;
+  feedbackFormId: string;
 };
 
 export type PayloadResult =
@@ -97,6 +99,25 @@ export function readPayload(kind: Kind, fields: PayloadFields): PayloadResult {
       ok: true,
       value: query ? `mailto:${email}?${query}` : `mailto:${email}`,
       hint: `Opent een e-mail naar ${email}`,
+    };
+  }
+
+  if (kind === "feedback") {
+    const raw = fields.url.trim();
+    let valid = false;
+    try {
+      const parsed = new URL(raw);
+      valid = parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      valid = false;
+    }
+    if (fields.feedbackFormId && valid) {
+      return { ok: true, value: raw, hint: "Opent het feedbackformulier" };
+    }
+    return {
+      ok: false,
+      empty: true,
+      message: "Kies een open feedbackformulier.",
     };
   }
 

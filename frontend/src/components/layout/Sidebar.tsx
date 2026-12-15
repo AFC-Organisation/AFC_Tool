@@ -10,6 +10,7 @@ import {
   Mail,
   QrCode,
   ExternalLink,
+  MessageSquareDiff,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -17,6 +18,9 @@ import { Badge } from '@/components/ui/badge';
 
 const SHAREPOINT_URL = 'https://afcleuven.sharepoint.com/sites/AFCGent';
 const SPOTIFY_PLAYLIST_AFC = 'https://open.spotify.com/playlist/4CKGQOJZy2pfHQncS9OAWF?si=65ecc72b80e24718';
+/* hihihihi, -mvd */
+const ZOBIJZONDER = 'https://open.spotify.com/track/2MvYLYJ9Nxn5f55Vcgxsy7?si=6115f7394dda44b9';
+
 
 type NavItem = {
   label: string;
@@ -55,6 +59,11 @@ const navItems: NavItem[] = [
     label: 'Mailing',
     href: '/mailing',
     icon: Mail,
+  },
+  {
+    label: 'Feedback',
+    href: '/feedback',
+    icon: MessageSquareDiff,
   },
   {
     label: 'QR Generator',
@@ -179,8 +188,18 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* SharePoint + footer — pinned to bottom */}
+  
       <div className="mt-auto flex flex-col gap-1 px-3 pb-3 pt-2 border-t border-white/8">
+        <a
+          href={ZOBIJZONDER}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/55 transition-all duration-150 hover:bg-white/6 hover:text-white"
+        >
+          <SpotifyIcon className="h-4 w-4 shrink-0 text-white/40 transition-colors group-hover:text-white" />
+          <span className="flex-1">ZOOO BIJZONDERRR</span>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-white/25 transition-colors group-hover:text-white/50" />
+        </a> 
         <a
           href={SPOTIFY_PLAYLIST_AFC}
           target="_blank"
@@ -204,7 +223,7 @@ export function Sidebar() {
 
         <div className="flex items-center gap-2 px-3">
           <div className="h-1.5 w-1.5 rounded-full bg-[#ed6425]" />
-          <p className="text-[11px] text-white/30">v1.0.2 · Academics for Companies</p>
+          <p className="text-[11px] text-white/30">v2.0.0 BETA · Academics for Companies</p>
         </div>
       </div>
     </aside>

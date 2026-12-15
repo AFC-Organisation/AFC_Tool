@@ -14,6 +14,15 @@ import MailingPage from "./pages/MailingPage"
 import QRPage from "./pages/QRPage"
 import TrashPage from "./pages/TrashPage"
 import TTOverviewPage from "./pages/TTOverviewPage"
+import FeedbackPage from "./pages/FeedbackPage"
+import FeedbackEditorPage from "./pages/FeedbackEditorPage"
+import FeedbackResultsPage from "./pages/FeedbackResultsPage"
+import PublicFeedbackPage from "./pages/public/PublicFeedbackPage"
+import PublicEventsPage from "./pages/public/PublicEventsPage"
+import PublicEventDetailPage from "./pages/public/PublicEventDetailPage"
+import PublicTicketPage from "./pages/public/PublicTicketPage"
+import PublicCancelPage from "./pages/public/PublicCancelPage"
+import PublicPastEventsPage from "./pages/public/PublicPastEventsPage"
 
 
 const router = createBrowserRouter([
@@ -21,10 +30,45 @@ const router = createBrowserRouter([
     path: "/login",
     element: <LoginPage />,
   },
+  // ── Publieke ticketing (geen login nodig) — home is "/" ──
   {
     path: "/",
-    element: <Navigate to="/dashboard" replace />,
+    element: <PublicEventsPage />,
   },
+  {
+    path: "/inschrijven",
+    element: <Navigate to="/" replace />,
+  },
+  {
+    path: "/inschrijven/afgelopen",
+    element: <Navigate to="/afgelopen" replace />,
+  },
+  {
+    path: "/events/:slug",
+    element: <PublicEventDetailPage />,
+  },
+  {
+    path: "/inschrijven/:slug",
+    element: <PublicEventDetailPage />,
+  },
+  {
+    path: "/afgelopen",
+    element: <PublicPastEventsPage />,
+  },
+  {
+    path: "/ticket/:eventSlug/:token",
+    element: <PublicTicketPage />,
+  },
+  {
+    path: "/uitschrijven/:token",
+    element: <PublicCancelPage />,
+  },
+  // Publiek feedbackformulier (korte link voor QR-codes)
+  {
+    path: "/f/:slug",
+    element: <PublicFeedbackPage />,
+  },
+  // ── Admin (Microsoft-login via ProtectedRoute) ──
   {
     element: <ProtectedRoute />,
     children: [
@@ -55,6 +99,22 @@ const router = createBrowserRouter([
       {
         path: "/qr",
         element: <QRPage />,
+      },     
+      {
+        path: "/feedback",
+        element: <FeedbackPage />,
+      },
+      {
+        path: "/feedback/nieuw",
+        element: <FeedbackEditorPage />,
+      },
+      {
+        path: "/feedback/:id",
+        element: <FeedbackEditorPage />,
+      },
+      {
+        path: "/feedback/:id/antwoorden",
+        element: <FeedbackResultsPage />,
       },  
       {
         path: "/ttoverview",

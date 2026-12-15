@@ -42,6 +42,7 @@ const KINDS = new Set<Kind>([
   "event",
   "workshop",
   "project",
+  "feedback",
   "tickettailor",
 ]);
 
