@@ -492,7 +492,7 @@ export default function QRPage() {
   return (
     <AppLayout
       title="QR Generator"
-      subtitle="QR-codes maken volgens de AFC-huisstijl"
+      subtitle="Hier kun je QR-codes maken (die automatisch redirecten naar enkele zaken die geïmplementeerd zijn in de tool)."
     >
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] print:block">
         <div className="flex flex-col gap-6 print:hidden">

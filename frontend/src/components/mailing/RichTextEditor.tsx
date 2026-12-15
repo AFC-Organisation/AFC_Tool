@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TextAlign from '@tiptap/extension-text-align';
@@ -38,6 +38,29 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { MAIL_VARIABLES } from '@/lib/mail';
 
+const HEIGHT_KEY = 'afc-mail-editor-height';
+const DEFAULT_HEIGHT = 320;
+const MIN_HEIGHT = 180;
+const maxHeight = () => Math.max(MIN_HEIGHT, Math.round(window.innerHeight * 0.85));
+const clampHeight = (h: number) => Math.min(maxHeight(), Math.max(MIN_HEIGHT, Math.round(h)));
+
+function loadHeight(): number {
+  try {
+    const saved = Number(localStorage.getItem(HEIGHT_KEY));
+    return Number.isFinite(saved) && saved > 0 ? clampHeight(saved) : DEFAULT_HEIGHT;
+  } catch {
+    return DEFAULT_HEIGHT;
+  }
+}
+
+function saveHeight(h: number) {
+  try {
+    localStorage.setItem(HEIGHT_KEY, String(h));
+  } catch {
+    /* niet erg */
+  }
+}
+
 type Props = {
   /** Initiële HTML. Wijzig `resetKey` om de editor opnieuw te vullen (bv. sjabloon kiezen). */
   value: string;
@@ -66,7 +89,7 @@ export function RichTextEditor({ value, resetKey, onChange, placeholder }: Props
     immediatelyRender: true,
     editorProps: {
       attributes: {
-        class: 'mail-editor-content min-h-[280px] px-5 py-4 outline-none',
+        class: 'mail-editor-content min-h-full px-5 py-4 outline-none',
         'aria-label': 'Bericht',
       },
     },
@@ -81,18 +104,80 @@ export function RichTextEditor({ value, resetKey, onChange, placeholder }: Props
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, resetKey]);
 
+  // Reactief, zodat de placeholder ook verdwijnt na setContent (sjabloon laden).
+  const isEmpty = useEditorState({ editor, selector: ({ editor: e }) => e?.isEmpty ?? true });
+
+  // ── Hoogte van het tekstvak (sleepbaar rechtsonder, onthouden per browser) ──
+  const [height, setHeight] = useState(loadHeight);
+  const drag = useRef<{ startY: number; startH: number } | null>(null);
+
+  function onHandleDown(e: PointerEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { startY: e.clientY, startH: height };
+  }
+  function onHandleMove(e: PointerEvent<HTMLButtonElement>) {
+    if (!drag.current) return;
+    setHeight(clampHeight(drag.current.startH + e.clientY - drag.current.startY));
+  }
+  function onHandleUp(e: PointerEvent<HTMLButtonElement>) {
+    if (!drag.current) return;
+    drag.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    saveHeight(height);
+  }
+  function onHandleKey(e: KeyboardEvent<HTMLButtonElement>) {
+    const step = e.shiftKey ? 120 : 40;
+    let next: number | null = null;
+    if (e.key === 'ArrowDown') next = height + step;
+    if (e.key === 'ArrowUp') next = height - step;
+    if (next === null) return;
+    e.preventDefault();
+    const h = clampHeight(next);
+    setHeight(h);
+    saveHeight(h);
+  }
+  function resetHeight() {
+    setHeight(DEFAULT_HEIGHT);
+    saveHeight(DEFAULT_HEIGHT);
+  }
+
   if (!editor) return null;
 
   return (
-    <div className="mail-editor overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#ed6425] focus-within:ring-2 focus-within:ring-[#ed6425]/15">
+    <div className="mail-editor rounded-xl border border-slate-200 bg-white focus-within:border-[#ed6425] focus-within:ring-2 focus-within:ring-[#ed6425]/15">
       <Toolbar editor={editor} />
       <div className="relative">
-        {editor.isEmpty && placeholder && (
-          <p className="pointer-events-none absolute left-5 top-4 text-sm text-slate-400">
-            {placeholder}
-          </p>
-        )}
-        <EditorContent editor={editor} />
+        <div
+          className="overflow-y-auto rounded-b-xl"
+          style={{ height }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) editor.commands.focus('end');
+          }}
+        >
+          {isEmpty && placeholder && (
+            <p className="pointer-events-none absolute left-5 top-4 text-sm text-slate-400">
+              {placeholder}
+            </p>
+          )}
+          <EditorContent editor={editor} className="h-full" />
+        </div>
+        <button
+          type="button"
+          aria-label="Tekstvak groter of kleiner maken (sleep, of pijltjes omhoog/omlaag)"
+          title="Sleep om groter/kleiner te maken · dubbelklik om te herstellen"
+          onPointerDown={onHandleDown}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+          onKeyDown={onHandleKey}
+          onDoubleClick={resetHeight}
+          className="absolute bottom-0.5 right-0.5 flex h-5 w-5 cursor-ns-resize touch-none items-end justify-end rounded-br-[10px] p-1 text-slate-400 hover:text-[#ed6425] focus-visible:text-[#ed6425] focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden="true">
+            <path d="M9 1 1 9M9 5 5 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          </svg>
+        </button>
       </div>
     </div>
   );
@@ -128,7 +213,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   const chain = () => editor.chain().focus();
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-slate-50/80 px-2 py-1.5">
+    <div className="flex flex-wrap items-center gap-0.5 rounded-t-xl border-b border-slate-200 bg-slate-50/80 px-2 py-1.5">
       <Tool label="Ongedaan maken" onClick={() => chain().undo().run()} disabled={!state.canUndo}>
         <Undo2 />
       </Tool>

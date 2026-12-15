@@ -64,8 +64,7 @@ export function RegisterForm({
       {waitlistMode ? (
         <p className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-accent">
           Dit event is volzet. Door dit formulier in te dienen kom je op de{' '}
-          <strong>wachtlijst</strong>. Je ontvangt geen bevestigd ticket tot je
-          gepromoveerd wordt.
+          <strong>wachtlijst</strong>. Je ontvangt geen ticket. Moest er een plekje vrijkomen, wordt je als eerste op de hoogte gebracht.
         </p>
       ) : null}
       <div className="field">
@@ -73,15 +72,12 @@ export function RegisterForm({
         <input id="name" name="name" autoComplete="name" required maxLength={120} />
       </div>
       <div className="field">
-        <label htmlFor="email">E-mail</label>
+        <label htmlFor="email">E-mailadres</label>
         <input id="email" name="email" type="email" autoComplete="email" required />
       </div>
       <div className="field">
         <label htmlFor="phone">Telefoonnummer</label>
         <PhoneInput id="phone" name="phone" required />
-        <p className="text-sm text-muted">
-          Voor internationale telefoonnummers, verwijder de (+32).
-        </p>
       </div>
       <div className="field">
         <label htmlFor="foodPreference">Voedselvoorkeur</label>
@@ -150,11 +146,11 @@ export function RegisterForm({
       >
         {pending
           ? waitlistMode
-            ? 'Bezig met wachtlijst…'
+            ? 'Bezig met inschrijving wachtlijst…'
             : 'Bezig met inschrijven…'
           : waitlistMode
-            ? 'Zet me op de wachtlijst'
-            : 'Schrijf me in'}
+            ? 'Inschrijven op wachtlijst'
+            : 'Inschrijven'}
       </button>
     </form>
   );

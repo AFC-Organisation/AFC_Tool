@@ -94,11 +94,7 @@ export default function TicketingPage() {
   return (
     <AppLayout
       title="Ticketing"
-      subtitle={
-        currentYear
-          ? `Inschrijvingen, scanner, wachtlijst en mail · ${currentYear.naam}`
-          : 'Inschrijvingen, scanner, wachtlijst en mail'
-      }
+      subtitle={'Hier kun je alles beheren inzake ticketing'}
       actions={
         <div className="flex items-center gap-2">
           <Button
@@ -167,7 +163,7 @@ export default function TicketingPage() {
 
           <TabsContent value="events" className="space-y-4">
             <p className="text-sm text-slate-500">
-              Beheer open/dicht, CV-verplichting, wachtlijst en bulkmail per event.
+               Beheer de inschrijvingspagina's.
             </p>
 
             {eventsLoading ? (

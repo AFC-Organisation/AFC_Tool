@@ -94,7 +94,7 @@ const TEMPLATES: { name: string; subject: string; html: string }[] = [
     name: 'Wachtlijst: plaats vrij',
     subject: 'Goed nieuws: er is een plaats vrij voor {{event}}',
     html:
-      '<p>Hallo {{voornaam}},</p><p>Je stond op de wachtlijst voor <strong>{{event}}</strong> en er is een plaats vrijgekomen!</p><p>Laat ons zo snel mogelijk weten of je erbij bent door op deze mail te antwoorden.</p><p>Groetjes,<br>Het AFC Gent-team</p>',
+      '<p>Hallo {{voornaam}},</p><p>Je stond op de wachtlijst voor <strong>{{event}}</strong> en er is een plaats vrijgekomen!</p><p>Laat ons zo snel mogelijk weten of je erbij bent door op deze mail te antwoorden.</p><p>Met vriendelijke goeten,<br>Het AFC Gent-team</p>',
   },
   {
     name: 'Bedankt voor je komst',
@@ -400,13 +400,13 @@ export default function MailingPage() {
   return (
     <AppLayout
       title="Mailing"
-      subtitle="Stuur een mail naar iedereen die ingeschreven is of op de wachtlijst staat"
+      subtitle="Hier kun je een e-mail sturen naar iedereen die is inschreven of op de wachtlijst staat."
     >
       <div className="mx-auto grid max-w-screen-2xl gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         {/* ── Links: opstellen ── */}
         <div className="space-y-6">
           {/* Stap 1: ontvangers */}
-          <Card step={1} title="Naar wie?" icon={<Users className="h-4 w-4" />}>
+          <Card step={1} title="Wie?" icon={<Users className="h-4 w-4" />}>
             <div className="grid gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
               <div className="space-y-1.5">
                 <Label htmlFor="mail-year">Academiejaar</Label>
@@ -557,10 +557,10 @@ export default function MailingPage() {
           </Card>
 
           {/* Stap 2: bericht */}
-          <Card step={2} title="Wat wil je zeggen?" icon={<Mail className="h-4 w-4" />}>
+          <Card step={2} title="Wat?" icon={<Mail className="h-4 w-4" />}>
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1 text-xs font-medium text-slate-500">
-                <FileText className="h-3.5 w-3.5" /> Start van een sjabloon:
+                <FileText className="h-3.5 w-3.5" /> Templates:
               </span>
               {TEMPLATES.map((t) => (
                 <Chip key={t.name} onClick={() => applyTemplate(t)}>
@@ -596,8 +596,7 @@ export default function MailingPage() {
                 placeholder="Typ hier je bericht… Gebruik de knoppen hierboven voor vet, lijstjes, links, …"
               />
               <p className="text-xs text-slate-400">
-                Tip: met <strong>“Naam e.d. invoegen”</strong> zet je bv. de voornaam van elke
-                ontvanger automatisch in de mail. Je concept wordt automatisch bewaard in deze browser.
+                Tip: met <strong>“Naam e.d. invoegen”</strong> kun je "dynamische" text-fields gebruiken die gepersonaliseerd worden aan de ontvanger(s).
               </p>
             </div>
           </Card>

@@ -93,7 +93,7 @@ export default function FeedbackPage() {
   return (
     <AppLayout
       title="Feedback"
-      subtitle="Stel feedbackformulieren op voor events, workshops en projecten"
+      subtitle="Hier kun je feedbackformulieren opmaken, die je kunt sturen naar sprekers/ingeschrevenen/..."
       actions={
         <Button
           className="h-8 bg-[#ed6425] text-white hover:bg-[#d5571f]"

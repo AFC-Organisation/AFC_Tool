@@ -92,7 +92,7 @@ export default function PublicEventDetailPage() {
       ? 'Wachtlijst open'
       : soldOut
         ? 'Volzet'
-        : 'Live inschrijving';
+        : 'Inschrijfpagina';
 
   return (
     <PublicLayout>
@@ -166,12 +166,12 @@ export default function PublicEventDetailPage() {
           {canRegister && event.ticket_slug ? (
             <>
               <h2 className="serif text-3xl">
-                {waitlistMode ? 'Wachtlijst' : 'Je gegevens'}
+                {waitlistMode ? 'Wachtlijst' : 'Jouw gegevens'}
               </h2>
               <p className="mt-2 mb-8 text-sm text-muted">
                 {cvRequired
-                  ? 'Alle velden zijn verplicht, behalve extra info (tenzij je “Andere” kiest bij eten).'
-                  : 'Alle velden zijn verplicht, behalve extra info (tenzij je “Andere” kiest bij eten). Geen CV nodig.'}
+                  ? 'Vul hieronder al jouw gegevens in. Voor dit evenement moet je bovendien een cv uploaden.'
+                  : 'Vul hieronder al jouw gegevens in.'}
               </p>
               <RegisterForm
                 eventSlug={event.ticket_slug}

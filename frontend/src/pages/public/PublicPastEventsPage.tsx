@@ -23,7 +23,7 @@ export default function PublicPastEventsPage() {
             Afgelopen events
           </h1>
           <p className="mt-6 text-lg leading-8 text-muted">
-            Eerdere AFC-activiteiten. Voor deze events kun je niet meer inschrijven.
+            Eerdere AFC-evenementen. Deze zijn louter ter illustratie, inschrijven is niet meer mogelijk, tenzij je een tijdmachine hebt ;).
           </p>
         </section>
 
@@ -31,7 +31,7 @@ export default function PublicPastEventsPage() {
           <p className="mt-10 text-muted">Laden…</p>
         ) : events.length === 0 ? (
           <p className="mt-10 rounded-[28px] border border-line bg-card px-6 py-8 text-muted">
-            Er zijn nog geen gearchiveerde events.
+            Momenteel zijn er geen afgelopen evenementen zichtbaar.
           </p>
         ) : (
           <section className="mt-10 grid gap-5 md:grid-cols-2">

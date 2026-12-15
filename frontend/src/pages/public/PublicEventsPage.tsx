@@ -32,10 +32,10 @@ export default function PublicEventsPage() {
             Beschikbare events
           </p>
           <h1 className="serif mt-4 text-5xl leading-[1.05] sm:text-6xl">
-            Kies een event
+            Inschrijvingspagina
           </h1>
           <p className="mt-6 text-lg leading-8 text-muted">
-            Hieronder zie je alle events waarvoor je nu kunt inschrijven.
+            Hieronder zie je alle events waarbij de inschrijvingen open staan.
           </p>
         </section>
 
