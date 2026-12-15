@@ -27,6 +27,8 @@ type NavItem = {
   href: string;
   icon: LucideIcon;
   disabled?: boolean;
+  /** Verouderd: kleiner en gedempt onderaan de lijst. */
+  legacy?: boolean;
 };
 
 const navItems: NavItem[] = [
@@ -71,14 +73,15 @@ const navItems: NavItem[] = [
     icon: QrCode,
   },
   {
-    label: 'TicketTailor Overview',
-    href: '/ttoverview',
-    icon: Ticket,
-  },
-  {
     label: 'Prullenbak',
     href: '/prullenbak',
     icon: Trash2,
+  },
+  {
+    label: '[OUD] TicketTailor',
+    href: '/ttoverview',
+    icon: Ticket,
+    legacy: true,
   },
 ];
 
@@ -165,10 +168,15 @@ export function Sidebar() {
               to={item.href}
               className={({ isActive }) =>
                 cn(
-                  'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-150',
+                  'group flex items-center gap-3 rounded-lg px-3 transition-all duration-150',
+                  item.legacy ? 'mt-2 py-1.5 text-xs' : 'py-2.5 text-sm',
                   isActive
-                    ? 'bg-[#ed6425] text-white font-semibold shadow-md shadow-[#ed6425]/30'
-                    : 'text-white/55 hover:bg-white/6 hover:text-white'
+                    ? item.legacy
+                      ? 'bg-white/10 text-white/80'
+                      : 'bg-[#ed6425] text-white font-semibold shadow-md shadow-[#ed6425]/30'
+                    : item.legacy
+                      ? 'text-white/30 hover:bg-white/5 hover:text-white/60'
+                      : 'text-white/55 hover:bg-white/6 hover:text-white'
                 )
               }
             >
@@ -176,8 +184,13 @@ export function Sidebar() {
                 <>
                   <Icon
                     className={cn(
-                      'h-4 w-4 shrink-0 transition-colors',
-                      isActive ? 'text-white' : 'text-white/40 group-hover:text-white'
+                      'shrink-0 transition-colors',
+                      item.legacy ? 'h-3.5 w-3.5' : 'h-4 w-4',
+                      item.legacy
+                        ? 'text-white/25 group-hover:text-white/60'
+                        : isActive
+                          ? 'text-white'
+                          : 'text-white/40 group-hover:text-white'
                     )}
                   />
                   <span>{item.label}</span>

@@ -39,9 +39,7 @@ const KINDS = new Set<Kind>([
   "url",
   "phone",
   "email",
-  "event",
-  "workshop",
-  "project",
+  "ticketing",
   "feedback",
   "tickettailor",
 ]);
@@ -81,7 +79,11 @@ export function loadSettings(): { kind: Kind; appearance: Appearance } | null {
       appearance.exportSize = Number(data.exportSize) as ExportSize;
     }
     if (typeof data.caption === "string") appearance.caption = data.caption.slice(0, 60);
-    const kind = KINDS.has(data.kind as Kind) ? (data.kind as Kind) : "url";
+    // Oude types (event/workshop/project) zijn opgegaan in "ticketing".
+    const rawKind = ["event", "workshop", "project"].includes(String(data.kind))
+      ? "ticketing"
+      : data.kind;
+    const kind = KINDS.has(rawKind as Kind) ? (rawKind as Kind) : "url";
     return { kind, appearance };
   } catch {
     return null;

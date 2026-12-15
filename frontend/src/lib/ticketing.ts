@@ -47,6 +47,14 @@ export function cancelPath(token: string): string {
   return `/uitschrijven/${encodeURIComponent(token)}`;
 }
 
+/** Absolute URL van de publieke inschrijfpagina (voor QR-codes en links). */
+export function ticketPublicUrl(slug: string): string {
+  const origin =
+    (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined)?.replace(/\/$/, '') ||
+    (typeof window !== 'undefined' ? window.location.origin : '');
+  return `${origin}${ticketPublicPath(slug)}`;
+}
+
 /** Absolute URL for QR codes (uses current origin in the browser). */
 export function ticketAbsoluteUrl(slug: string, token: string): string {
   const path = ticketViewPath(slug, token);

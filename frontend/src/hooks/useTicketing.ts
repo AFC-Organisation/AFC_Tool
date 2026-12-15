@@ -55,6 +55,46 @@ export function useTicketEvents(academicYearId?: string) {
   return { events, loading, error, refetch: fetchEvents };
 }
 
+/**
+ * Komende events met ticketing (vandaag of later, of nog zonder datum).
+ * Voor de QR-generator; laadt enkel als `enabled` true is.
+ */
+export function useUpcomingTicketEvents(enabled: boolean) {
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchEvents = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const { data, error: qError } = await supabase
+        .from('events')
+        .select('*')
+        .eq('ticket_enabled', true)
+        .not('ticket_slug', 'is', null)
+        .is('deleted_at', null)
+        .or(`event_datum.gte.${today},event_datum.is.null`)
+        .order('event_datum', { ascending: true, nullsFirst: false });
+      if (qError) throw qError;
+      setEvents((data as Event[]) || []);
+    } catch (err: unknown) {
+      const message = (err as { message?: string } | null)?.message;
+      setError(message ? `Kon events niet laden: ${message}` : 'Kon events niet laden');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (enabled) void fetchEvents();
+  }, [enabled, fetchEvents]);
+
+  return { events, loading, error, refetch: fetchEvents };
+}
+
 /** Public: open events for registration (no auth). */
 export function usePublicOpenEvents() {
   const [events, setEvents] = useState<Event[]>([]);

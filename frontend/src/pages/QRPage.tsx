@@ -9,6 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTicketTailorEvents } from "@/hooks/useTicketTailorEvents";
 import { useOpenFeedbackForms } from "@/hooks/useFeedbackForms";
 import { feedbackPublicUrl } from "@/lib/feedback";
+import { useUpcomingTicketEvents } from "@/hooks/useTicketing";
+import { isEventAcceptingRegistrations, ticketPublicUrl } from "@/lib/ticketing";
+import type { Event as AfcEvent } from "@/types/event";
 import { formatDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { PREVIEW_SIZE, SAMPLE_DATA, contrastRatio, isLight, normalizeHex } from "@/lib/qr/brand";
@@ -41,6 +44,7 @@ const EMPTY_FIELDS: PayloadFields = {
   emailSubject: "",
   emailBody: "",
   ticketTailorEventId: "",
+  ticketEventId: "",
   feedbackFormId: "",
 };
 
@@ -48,11 +52,13 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "url", label: "Link" },
   { id: "phone", label: "Telefoon" },
   { id: "email", label: "E-mail" },
-  { id: "event", label: "Event" },
-  { id: "workshop", label: "Workshop" },
-  { id: "project", label: "Project" },
+  { id: "ticketing", label: "Ticketing" },
   { id: "feedback", label: "Feedbackformulier" },
-  { id: "tickettailor", label: "TicketTailor" },
+];
+
+/** Verouderd: apart en minder opvallend getoond. */
+const LEGACY_KINDS: { id: Kind; label: string }[] = [
+  { id: "tickettailor", label: "[OUD] TicketTailor" },
 ];
 
 type Tone = "ok" | "warn" | "muted" | "hint" | "error";
@@ -139,6 +145,23 @@ function HexColorField({
   );
 }
 
+const EVENT_TYPE_LABEL: Record<string, string> = {
+  event: "Event",
+  workshop: "Workshop",
+  project: "Project",
+};
+
+function formatTicketEventLabel(event: AfcEvent) {
+  const date = event.event_datum
+    ? new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric" }).format(
+        new Date(`${event.event_datum}T12:00:00`),
+      )
+    : "datum nog niet gekend";
+  const type = EVENT_TYPE_LABEL[event.type as string] ?? "";
+  const status = isEventAcceptingRegistrations(event) ? "" : " · inschrijvingen dicht";
+  return `${event.titel} · ${type ? `${type}, ` : ""}${date}${status}`;
+}
+
 function formatTtOptionLabel(event: TicketTailorEvent) {
   const date = event.start?.date
     ? new Intl.DateTimeFormat("nl-BE", {
@@ -178,6 +201,23 @@ export default function QRPage() {
     error: ttError,
     refetch: refetchTt,
   } = useTicketTailorEvents(ttEnabled);
+
+  // ── Ticketing: komende events met een publieke inschrijfpagina ──
+  const tkEnabled = kind === "ticketing";
+  const {
+    events: ticketEvents,
+    loading: tkLoading,
+    error: tkError,
+    refetch: refetchTk,
+  } = useUpcomingTicketEvents(tkEnabled);
+
+  // Selectie wissen als het event niet meer in de lijst staat
+  useEffect(() => {
+    if (!tkEnabled || tkLoading || !fields.ticketEventId) return;
+    if (!ticketEvents.some((e) => e.id === fields.ticketEventId)) {
+      setFields((current) => ({ ...current, ticketEventId: "", url: "" }));
+    }
+  }, [tkEnabled, tkLoading, ticketEvents, fields.ticketEventId]);
 
   // ── Feedbackformulieren: enkel gepubliceerd én sluitingsdatum nog niet voorbij ──
   const fbEnabled = kind === "feedback";
@@ -375,6 +415,18 @@ export default function QRPage() {
     setFields((current) => ({ ...current, ...patch }));
   }
 
+  function onSelectTicketEvent(eventId: string) {
+    const event = ticketEvents.find((item) => item.id === eventId);
+    if (!event || !event.ticket_slug) {
+      patchFields({ ticketEventId: "", url: "" });
+      return;
+    }
+    patchFields({ ticketEventId: event.id, url: ticketPublicUrl(event.ticket_slug) });
+    if (!appearance.caption.trim()) {
+      patchAppearance({ caption: event.titel.slice(0, 60) });
+    }
+  }
+
   function onSelectFeedbackForm(formId: string) {
     const form = openFeedbackForms.find((item) => item.id === formId);
     if (!form) {
@@ -472,6 +524,24 @@ export default function QRPage() {
                   );
                 })}
               </div>
+              <div className="-mt-2 flex flex-wrap items-center gap-1">
+                {LEGACY_KINDS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={kind === item.id}
+                    onClick={() => setKind(item.id)}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-xs transition-colors",
+                      kind === item.id
+                        ? "bg-slate-200 text-slate-700"
+                        : "text-slate-400 hover:text-slate-600",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
 
               {kind === "url" && (
                 <div className="flex flex-col gap-1.5">
@@ -535,6 +605,17 @@ export default function QRPage() {
 
               {kind === "tickettailor" && (
                 <div className="flex flex-col gap-3">
+                  <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                    Verouderd: nieuwe events gebruiken de eigen ticketing. Kies daarvoor{" "}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => setKind("ticketing")}
+                    >
+                      Ticketing
+                    </button>
+                    .
+                  </p>
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <Label htmlFor="qr-tt-event">Gepubliceerd event</Label>
@@ -591,23 +672,62 @@ export default function QRPage() {
                 </div>
               )}
 
-              {kind === "event" && (
-                <p className={cn("text-sm", toneClass(fieldTone))}>
-                  Van zodra de ticketing geïmplementeerd wordt, kun je hier automatisch een QR-code
-                  genereren voor events.
-                </p>
-              )}
-              {kind === "project" && (
-                <p className={cn("text-sm", toneClass(fieldTone))}>
-                  Van zodra de ticketing geïmplementeerd wordt, kun je hier automatisch een QR-code
-                  genereren voor projects.
-                </p>
-              )}
-              {kind === "workshop" && (
-                <p className={cn("text-sm", toneClass(fieldTone))}>
-                  Van zodra de ticketing geïmplementeerd wordt, kun je hier automatisch een QR-code
-                  genereren voor workshops.
-                </p>
+              {kind === "ticketing" && (
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="qr-ticket-event">Komend event</Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={tkLoading}
+                        onClick={() => void refetchTk()}
+                        className="text-slate-500"
+                      >
+                        Vernieuwen
+                      </Button>
+                    </div>
+                    <select
+                      id="qr-ticket-event"
+                      className={controlClass}
+                      value={fields.ticketEventId}
+                      disabled={tkLoading || Boolean(tkError)}
+                      onChange={(event) => onSelectTicketEvent(event.target.value)}
+                    >
+                      <option value="">
+                        {tkLoading
+                          ? "Events laden…"
+                          : ticketEvents.length === 0
+                            ? "Geen komende events met ticketing"
+                            : "Kies een event…"}
+                      </option>
+                      {ticketEvents.map((event) => (
+                        <option key={event.id} value={event.id}>
+                          {formatTicketEventLabel(event)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {tkError && <p className={cn("text-sm", toneClass("error"))}>{tkError}</p>}
+
+                  {!tkError && !tkLoading && ticketEvents.length === 0 && (
+                    <p className={cn("text-sm", toneClass("hint"))}>
+                      Geen komende events met ticketing. Zet ticketing aan bij een event (sectie
+                      Ticketing in het eventformulier).{" "}
+                      <Link to="/ticketing" className="underline">
+                        Naar Ticketing
+                      </Link>
+                    </p>
+                  )}
+
+                  {fields.ticketEventId && fields.url && (
+                    <p className="text-xs break-all text-slate-500">QR-link: {fields.url}</p>
+                  )}
+
+                  <p className={cn("text-sm", toneClass(fieldTone))}>{fieldMessage}</p>
+                </div>
               )}
               {kind === "feedback" && (
                 <div className="flex flex-col gap-3">

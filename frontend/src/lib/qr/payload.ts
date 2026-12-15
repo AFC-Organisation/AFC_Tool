@@ -2,9 +2,7 @@ export type Kind =
   | "url"
   | "phone"
   | "email"
-  | "event"
-  | "workshop"
-  | "project"
+  | "ticketing"
   | "feedback"
   | "tickettailor";
 
@@ -15,6 +13,7 @@ export type PayloadFields = {
   emailSubject: string;
   emailBody: string;
   ticketTailorEventId: string;
+  ticketEventId: string;
   feedbackFormId: string;
 };
 
@@ -62,6 +61,15 @@ export function ticketTailorEventLink(event: {
   return normalizeUrl(event.url || event.checkout_url || "");
 }
 
+function isHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export function readPayload(kind: Kind, fields: PayloadFields): PayloadResult {
   if (kind === "url") {
     const raw = fields.url.trim();
@@ -99,6 +107,19 @@ export function readPayload(kind: Kind, fields: PayloadFields): PayloadResult {
       ok: true,
       value: query ? `mailto:${email}?${query}` : `mailto:${email}`,
       hint: `Opent een e-mail naar ${email}`,
+    };
+  }
+
+  if (kind === "ticketing") {
+    // Eigen link (ook localhost tijdens ontwikkeling), dus niet via normalizeUrl.
+    const raw = fields.url.trim();
+    if (fields.ticketEventId && isHttpUrl(raw)) {
+      return { ok: true, value: raw, hint: "Opent de inschrijfpagina van dit event" };
+    }
+    return {
+      ok: false,
+      empty: true,
+      message: "Kies een komend event.",
     };
   }
 
@@ -143,9 +164,5 @@ export function readPayload(kind: Kind, fields: PayloadFields): PayloadResult {
         };
   }
 
-  return {
-    ok: false,
-    empty: true,
-    message: "Van zodra ticketing geïmplementeerd is, kun je hier automatisch een QR-code genereren.",
-  };
+  return { ok: false, empty: true, message: "Kies een type QR-code." };
 }

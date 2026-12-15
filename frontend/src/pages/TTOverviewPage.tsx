@@ -81,7 +81,7 @@ export default function TTOverviewPage() {
 
   return (
     <AppLayout
-      title="TicketTailor Overview"
+      title="[OUD] TicketTailor Overview"
       subtitle="Live events en inschrijvingen via de TicketTailor-API. Dit dient als 'stop-gap' solution tot ticketing (volledig) geïmplementeerd wordt in de tool."
     >
       <div className="space-y-6">

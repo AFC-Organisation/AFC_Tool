@@ -16,12 +16,12 @@ export const MAIL_CHUNK_SIZE = 20;
 
 /** Variabelen die in onderwerp en bericht vervangen worden per ontvanger. */
 export const MAIL_VARIABLES: { key: string; label: string; example: string }[] = [
-  { key: 'voornaam', label: 'Voornaam', example: 'Lotte' },
-  { key: 'naam', label: 'Volledige naam', example: 'Lotte Peeters' },
-  { key: 'event', label: 'Eventnaam', example: 'AFC Netwerkavond' },
-  { key: 'datum', label: 'Datum event', example: 'donderdag 12 maart 2026' },
-  { key: 'starttijd', label: 'Startuur', example: '19:00' },
-  { key: 'locatie', label: 'Locatie', example: 'Het Pand, Gent' },
+  { key: 'voornaam', label: 'Voornaam', example: 'Steve' },
+  { key: 'naam', label: 'Volledige naam', example: 'Steve Jobs' },
+  { key: 'event', label: 'Eventnaam', example: 'Macintosh 128k Introduction' },
+  { key: 'datum', label: 'Datum event', example: 'dinsdag 24 januari 1984' },
+  { key: 'starttijd', label: 'Startuur', example: '10:00' },
+  { key: 'locatie', label: 'Locatie', example: 'Flint Center' },
   { key: 'ticket_link', label: 'Ticketlink (AFC-tickets)', example: 'https://…/ticket/…' },
 ];
 
