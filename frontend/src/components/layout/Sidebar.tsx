@@ -138,7 +138,7 @@ export function Sidebar() {
       {/* Nav */}
       <nav className="flex flex-1 flex-col gap-0.5 px-3 py-5">
         <p className="px-3 mb-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-white/30">
-          Navigatie
+          Menu
         </p>
 
         {navItems.map((item) => {
@@ -207,12 +207,12 @@ export function Sidebar() {
           href={ZOBIJZONDER}
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/55 transition-all duration-150 hover:bg-white/6 hover:text-white"
+          className="group flex items-center gap-2 rounded-md px-3 py-1 text-[11px] text-white/30 transition-all duration-150 hover:bg-white/5 hover:text-white/65"
         >
-          <SpotifyIcon className="h-4 w-4 shrink-0 text-white/40 transition-colors group-hover:text-white" />
-          <span className="flex-1">ZOOO BIJZONDERRR</span>
-          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-white/25 transition-colors group-hover:text-white/50" />
-        </a> 
+          <SpotifyIcon className="h-3 w-3 shrink-0 text-white/25 transition-colors group-hover:text-white/65" />
+          <span className="flex-1">🧡🧡ZOOO BIJZONDERRR🧡🧡</span>
+          <ExternalLink className="h-2.5 w-2.5 shrink-0 text-white/20 transition-colors group-hover:text-white/45" />
+        </a>
         <a
           href={SPOTIFY_PLAYLIST_AFC}
           target="_blank"
@@ -236,7 +236,7 @@ export function Sidebar() {
 
         <div className="flex items-center gap-2 px-3">
           <div className="h-1.5 w-1.5 rounded-full bg-[#ed6425]" />
-          <p className="text-[11px] text-white/30">v2.0.0 BETA · Academics for Companies</p>
+          <p className="text-[11px] text-white/30">v2.0.1 BETA · Academics for Companies</p>
         </div>
       </div>
     </aside>

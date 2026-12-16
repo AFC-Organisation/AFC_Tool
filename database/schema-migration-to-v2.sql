@@ -1,38 +1,3 @@
--- =============================================================================
--- AFC Tool — databasemigratie: Ticketing, Mailing en Feedback
--- =============================================================================
--- Eén bestand: plak alles in de Supabase SQL editor en klik op Run.
---
--- Wat dit doet:
---   1. Registratiebron 'afc_ticket' toevoegen (enum of text, beide ok)
---   2. Ticketing: kolommen op events/registrations, indexen, storage-buckets
---      (ticket-cvs privé, ticket-images publiek) en RLS
---   3. Ticketing-functies: get_event_ticket_status, register_afc_ticket,
---      get_ticket_by_token, cancel_ticket_by_token, promote_waitlist_registration
---   4. Tabel mail_log (historiek van bulkmails)
---   5. Feedback: tabellen feedback_forms + feedback_responses en de publieke
---      functies get_public_feedback_form / submit_feedback_response
---
--- Veilig herhaalbaar (IF NOT EXISTS / CREATE OR REPLACE / DROP POLICY IF EXISTS).
--- Terugdraaien: supabase/rollback_ticketing_mailing_feedback.sql (gebruikt de
--- back-up die sectie 0 bij de eerste run maakt).
--- De bestaande tabel `feedback` (CSV-import voor analytics) blijft ongewijzigd.
---
--- Let op: zet RLS aan op events en registrations. Ingelogde gebruikers houden
--- volledige toegang; anonieme bezoekers lezen enkel ticket-events en doen de
--- rest via de functies hierboven.
---
--- Mocht de SQL editor toch een fout als "unterminated dollar-quoted string"
--- geven (zeer lange scripts), run het bestand dan per genummerde sectie.
--- =============================================================================
-
--- #############################################################################
--- 0. Back-up van wat deze migratie aanpast (voor rollback_ticketing_mailing_feedback.sql)
--- #############################################################################
--- Legt ENKEL bij de eerste run vast: RLS-status, bestaande policies en functies
--- met dezelfde naam, welke kolommen/indexen/tabellen al bestonden.
--- De tabel is afgeschermd (RLS aan, geen policies) en verdwijnt bij een rollback.
-
 CREATE TABLE IF NOT EXISTS public._afc_migration_backup (
   key        text PRIMARY KEY,
   data       jsonb NOT NULL,

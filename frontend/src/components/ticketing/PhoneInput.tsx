@@ -18,9 +18,9 @@ export function PhoneInput({
   const meta = useMemo(() => phoneFlag(value), [value]);
 
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="phone-group">
       <span
-        className="inline-flex min-w-14 items-center justify-center rounded-2xl border border-line bg-card px-3 text-xl"
+        className="inline-flex min-w-13 select-none items-center justify-center border-r border-line/80 bg-paper/60 px-3 text-lg"
         title={meta.label}
         aria-label={`Land: ${meta.label}`}
       >

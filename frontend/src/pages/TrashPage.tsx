@@ -72,7 +72,7 @@ export default function TrashPage() {
 
   return (
     <AppLayout title="Prullenbak" subtitle="Verwijderde items - herstel of verwijder definitief">
-      <div className="p-6 max-w-screen-2xl mx-auto space-y-6">
+      <div className="space-y-6">
         <div className="flex items-center gap-3">
           <div className="flex items-center justify-center h-10 w-10 rounded-xl bg-[#041c3a]">
             <Trash2 className="h-5 w-5 text-[#ed6425]" />

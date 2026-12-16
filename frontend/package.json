@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:web": "vite build",
+    "start:api": "node --env-file=.env server/api-server.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",

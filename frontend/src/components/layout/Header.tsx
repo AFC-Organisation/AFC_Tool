@@ -61,7 +61,7 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
       {/* Right section */}
       <div className="flex shrink-0 items-center gap-3">
         {actions}
-        <Separator orientation="vertical" className="h-6" />
+        <Separator orientation="vertical" className="h-6 data-vertical:self-center" />
 
         {/* User dropdown */}
         <DropdownMenu>

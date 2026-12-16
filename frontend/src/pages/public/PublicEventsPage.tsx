@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PublicLayout } from '@/components/ticketing/PublicLayout';
+import { RichTextContent } from '@/components/ticketing/RichTextContent';
 import { usePublicOpenEvents } from '@/hooks/useTicketing';
 import { formatEventDate } from '@/lib/datetime';
 import { ticketPublicPath } from '@/lib/ticketing';
@@ -67,11 +68,11 @@ export default function PublicEventsPage() {
                       Open voor inschrijving
                     </p>
                     <h2 className="serif mt-3 text-3xl">{event.titel}</h2>
-                    <p className="mt-4 text-muted">
-                      {event.ticket_intro ||
-                        event.beschrijving_website ||
-                        'Schrijf je in voor dit event.'}
-                    </p>
+                    <RichTextContent
+                      content={event.ticket_intro || event.beschrijving_website}
+                      fallback="Schrijf je in voor dit event."
+                      className="mt-4 text-[15px] leading-[1.65] text-muted"
+                    />
                     <dl className="mt-6 grid gap-3 text-sm">
                       {when ? (
                         <div>

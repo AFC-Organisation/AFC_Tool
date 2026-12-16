@@ -1,11 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Loader2,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+} from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTicketTailorEvents } from "@/hooks/useTicketTailorEvents";
 import { useOpenFeedbackForms } from "@/hooks/useFeedbackForms";
 import { feedbackPublicUrl } from "@/lib/feedback";
@@ -53,13 +70,15 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "phone", label: "Telefoon" },
   { id: "email", label: "E-mail" },
   { id: "ticketing", label: "Ticketing" },
-  { id: "feedback", label: "Feedbackformulier" },
+  { id: "feedback", label: "Feedback" },
 ];
 
 /** Verouderd: apart en minder opvallend getoond. */
 const LEGACY_KINDS: { id: Kind; label: string }[] = [
   { id: "tickettailor", label: "[OUD] TicketTailor" },
 ];
+
+const EXPORT_FORMATS: ExportExt[] = ["png", "jpg", "webp", "svg", "pdf"];
 
 type Tone = "ok" | "warn" | "muted" | "hint" | "error";
 
@@ -71,28 +90,28 @@ type ScanUi = {
   settings: QrDrawSettings | null;
 };
 
-const controlClass =
-  "h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm text-[#081C3C] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+const inputClass =
+  "border-slate-200 text-sm text-[#041c3a] focus-visible:border-[#041c3a]/40 focus-visible:ring-[#041c3a]/10";
 
 function toneClass(tone: Tone) {
   if (tone === "ok") return "text-emerald-700";
   if (tone === "error") return "text-red-600";
-  if (tone === "warn") return "text-amber-800";
+  if (tone === "warn") return "text-amber-700";
   return "text-slate-500";
 }
 
 function contrastStatus(fg: string, bg: string): { text: string; tone: Tone } {
   const ratio = contrastRatio(fg, bg);
   if (ratio < 3) {
-    return { text: "Dit contrast is te laag. Een telefoon kan de code missen.", tone: "warn" };
+    return { text: "Contrast te laag — mogelijk moeilijk scanbaar.", tone: "warn" };
   }
   if (ratio < 4.5) {
     return {
-      text: "Het contrast is krap. Test de code met een telefoon voor je hem afdrukt.",
+      text: "Contrast is krap — test eerst met een smartphone voor drukwerk.",
       tone: "warn",
     };
   }
-  return { text: "Contrast is goed om te scannen.", tone: "ok" };
+  return { text: "Contrast is goed scanbaar.", tone: "ok" };
 }
 
 function HexColorField({
@@ -110,14 +129,14 @@ function HexColorField({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <Label className="text-xs text-slate-500">{label}</Label>
-      <div className="flex h-9 items-center gap-2 rounded-lg border border-input bg-white px-2">
+      <Label className="text-xs text-slate-600">{label}</Label>
+      <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 transition-shadow focus-within:border-[#041c3a]/40 focus-within:ring-2 focus-within:ring-[#041c3a]/10">
         <input
           aria-label={label}
           type="color"
           value={value}
           onChange={(event) => onChange(event.target.value.toUpperCase())}
-          className="h-6 w-6 cursor-pointer border-0 bg-transparent p-0"
+          className="h-5 w-5 shrink-0 cursor-pointer rounded border border-slate-200 bg-transparent p-0"
         />
         <input
           aria-label={value}
@@ -138,7 +157,7 @@ function HexColorField({
             if (hex) onChange(hex);
             setFocused(false);
           }}
-          className="w-full bg-transparent font-mono text-sm text-[#081C3C] outline-none"
+          className="w-full bg-transparent font-mono text-xs text-[#041c3a] outline-none"
         />
       </div>
     </div>
@@ -158,7 +177,7 @@ function formatTicketEventLabel(event: AfcEvent) {
       )
     : "datum nog niet gekend";
   const type = EVENT_TYPE_LABEL[event.type as string] ?? "";
-  const status = isEventAcceptingRegistrations(event) ? "" : " · inschrijvingen dicht";
+  const status = isEventAcceptingRegistrations(event) ? "" : " · gesloten";
   return `${event.titel} · ${type ? `${type}, ` : ""}${date}${status}`;
 }
 
@@ -175,11 +194,14 @@ function formatTtOptionLabel(event: TicketTailorEvent) {
 
 export default function QRPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedFeedbackId = searchParams.get("feedback");
+  const [initialFeedbackParam] = useState(() => searchParams.get("feedback") ?? "");
+
   const [kind, setKind] = useState<Kind>(() =>
-    requestedFeedbackId ? "feedback" : (loadSettings()?.kind ?? "url"),
+    initialFeedbackParam ? "feedback" : (loadSettings()?.kind ?? "url"),
   );
-  const [fields, setFields] = useState<PayloadFields>(EMPTY_FIELDS);
+  const [fields, setFields] = useState<PayloadFields>(() =>
+    initialFeedbackParam ? { ...EMPTY_FIELDS, feedbackFormId: initialFeedbackParam } : EMPTY_FIELDS,
+  );
   const [appearance, setAppearance] = useState<Appearance>(
     () => loadSettings()?.appearance ?? DEFAULT_APPEARANCE,
   );
@@ -191,6 +213,7 @@ export default function QRPage() {
     settings: null,
   });
   const [exporting, setExporting] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [exportStatus, setExportStatus] = useState<{ tone: Tone; text: string } | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -202,7 +225,6 @@ export default function QRPage() {
     refetch: refetchTt,
   } = useTicketTailorEvents(ttEnabled);
 
-  // ── Ticketing: komende events met een publieke inschrijfpagina ──
   const tkEnabled = kind === "ticketing";
   const {
     events: ticketEvents,
@@ -211,15 +233,6 @@ export default function QRPage() {
     refetch: refetchTk,
   } = useUpcomingTicketEvents(tkEnabled);
 
-  // Selectie wissen als het event niet meer in de lijst staat
-  useEffect(() => {
-    if (!tkEnabled || tkLoading || !fields.ticketEventId) return;
-    if (!ticketEvents.some((e) => e.id === fields.ticketEventId)) {
-      setFields((current) => ({ ...current, ticketEventId: "", url: "" }));
-    }
-  }, [tkEnabled, tkLoading, ticketEvents, fields.ticketEventId]);
-
-  // ── Feedbackformulieren: enkel gepubliceerd én sluitingsdatum nog niet voorbij ──
   const fbEnabled = kind === "feedback";
   const {
     forms: openFeedbackForms,
@@ -228,61 +241,50 @@ export default function QRPage() {
     refetch: refetchFb,
   } = useOpenFeedbackForms(fbEnabled);
 
-  // Voorselectie via /qr?feedback=<id> (knop "QR" op de Feedback-pagina)
+  // URL-parameter ?feedback=<id> eenmalig opruimen zodra geladen
   useEffect(() => {
-    if (!requestedFeedbackId || fbLoading || openFeedbackForms.length === 0) return;
-    const form = openFeedbackForms.find((f) => f.id === requestedFeedbackId);
-    if (form) {
-      setFields((current) => ({
-        ...current,
-        feedbackFormId: form.id,
-        url: feedbackPublicUrl(form.slug),
-      }));
-      setAppearance((current) =>
-        current.caption.trim() ? current : { ...current, caption: form.titel.slice(0, 60) },
-      );
-    }
+    if (!searchParams.get("feedback")) return;
     setSearchParams({}, { replace: true });
-  }, [requestedFeedbackId, fbLoading, openFeedbackForms, setSearchParams]);
-
-  // Selectie wissen als het formulier ondertussen gesloten/verwijderd is
-  useEffect(() => {
-    if (!fbEnabled || fbLoading || !fields.feedbackFormId) return;
-    const selected = openFeedbackForms.find((f) => f.id === fields.feedbackFormId);
-    if (!selected || new Date(selected.closes_at).getTime() <= Date.now()) {
-      setFields((current) => ({ ...current, feedbackFormId: "", url: "" }));
-    }
-  }, [fbEnabled, fbLoading, openFeedbackForms, fields.feedbackFormId]);
+  }, [searchParams, setSearchParams]);
 
   const publishedTtEvents = useMemo(
     () => ttEvents.filter((event) => event.status === "published"),
     [ttEvents],
   );
 
-  // Houd selectie in sync als het event niet meer published is / geen link heeft.
-  useEffect(() => {
-    if (!ttEnabled || ttLoading || !fields.ticketTailorEventId) return;
-    const selected = publishedTtEvents.find(
-      (event) => event.id === fields.ticketTailorEventId,
-    );
-    if (!selected) {
-      setFields((current) => ({
-        ...current,
-        ticketTailorEventId: "",
-        url: "",
-      }));
-      return;
+  // Effectieve velden: synchroniseer afgeleide URL's voor Ticketing / Feedback / TicketTailor zonder extra renders
+  const effectiveFields = useMemo<PayloadFields>(() => {
+    if (kind === "ticketing") {
+      const ev = ticketEvents.find((e) => e.id === fields.ticketEventId);
+      if (!ev || !ev.ticket_slug) {
+        return tkLoading ? fields : { ...fields, ticketEventId: "", url: "" };
+      }
+      return { ...fields, url: ticketPublicUrl(ev.ticket_slug) };
     }
-    const link = ticketTailorEventLink(selected);
-    if (link && link !== fields.url) {
-      setFields((current) => ({ ...current, url: link }));
+    if (kind === "feedback") {
+      const form = openFeedbackForms.find((f) => f.id === fields.feedbackFormId);
+      if (!form) {
+        return fbLoading ? fields : { ...fields, feedbackFormId: "", url: "" };
+      }
+      return { ...fields, url: feedbackPublicUrl(form.slug) };
     }
+    if (kind === "tickettailor") {
+      const ev = publishedTtEvents.find((e) => e.id === fields.ticketTailorEventId);
+      if (!ev) {
+        return ttLoading ? fields : { ...fields, ticketTailorEventId: "", url: "" };
+      }
+      return { ...fields, url: ticketTailorEventLink(ev) ?? "" };
+    }
+    return fields;
   }, [
-    ttEnabled,
-    ttLoading,
+    kind,
+    fields,
+    ticketEvents,
+    tkLoading,
+    openFeedbackForms,
+    fbLoading,
     publishedTtEvents,
-    fields.ticketTailorEventId,
-    fields.url,
+    ttLoading,
   ]);
 
   useEffect(() => {
@@ -300,18 +302,18 @@ export default function QRPage() {
   }, [kind, appearance]);
 
   const derived = useMemo(() => {
-    const payload = readPayload(kind, fields);
+    const payload = readPayload(kind, effectiveFields);
     const report = payload.ok ? prepareScan(payload.value, appearance) : null;
     const lengthBlocked = report?.blocked === "length";
     const previewData = payload.ok && !lengthBlocked ? payload.value : SAMPLE_DATA;
     const previewSettings =
       payload.ok && report?.settings && !lengthBlocked ? report.settings : toDrawSettings(appearance);
     return { payload, report, lengthBlocked, previewData, previewSettings };
-  }, [kind, fields, appearance]);
+  }, [kind, effectiveFields, appearance]);
 
   const inputKey = useMemo(
-    () => JSON.stringify({ kind, fields, appearance }),
-    [kind, fields, appearance],
+    () => JSON.stringify({ kind, effectiveFields, appearance }),
+    [kind, effectiveFields, appearance],
   );
 
   const scanMatches = scan.key === inputKey;
@@ -393,7 +395,7 @@ export default function QRPage() {
     scanText = scanSentence(derived.report);
     scanTone = "warn";
   } else if (awaitingScan) {
-    scanText = "Controleren of een telefoon dit kan lezen…";
+    scanText = "Scanbaarheid controleren…";
     scanTone = "muted";
   } else if (scanMatches && scan.phase === "ok" && derived.report && derived.report.blocked !== "length") {
     scanText = scanSentence(derived.report, scan.notes);
@@ -406,6 +408,17 @@ export default function QRPage() {
 
   const fieldMessage = derived.payload.ok ? derived.payload.hint : derived.payload.message;
   const fieldTone: Tone = derived.payload.ok ? "ok" : derived.payload.empty ? "hint" : "error";
+
+  const isDefaultAppearance =
+    appearance.fg === DEFAULT_APPEARANCE.fg &&
+    appearance.bg === DEFAULT_APPEARANCE.bg &&
+    appearance.style === DEFAULT_APPEARANCE.style &&
+    appearance.gradient === DEFAULT_APPEARANCE.gradient &&
+    appearance.accentEyes === DEFAULT_APPEARANCE.accentEyes &&
+    appearance.logo === DEFAULT_APPEARANCE.logo &&
+    appearance.logoSize === DEFAULT_APPEARANCE.logoSize &&
+    appearance.quiet === DEFAULT_APPEARANCE.quiet &&
+    appearance.ec === DEFAULT_APPEARANCE.ec;
 
   function patchAppearance(patch: Partial<Appearance>) {
     setAppearance((current) => ({ ...current, ...patch }));
@@ -440,10 +453,6 @@ export default function QRPage() {
   }
 
   function onSelectTicketTailorEvent(eventId: string) {
-    if (!eventId) {
-      patchFields({ ticketTailorEventId: "", url: "" });
-      return;
-    }
     const event = publishedTtEvents.find((item) => item.id === eventId);
     if (!event) {
       patchFields({ ticketTailorEventId: "", url: "" });
@@ -462,14 +471,14 @@ export default function QRPage() {
   async function onExport(ext: ExportExt) {
     if (!activePayload || !exportSettings || exporting) return;
     setExporting(true);
-    setExportStatus({ tone: "muted", text: "Bezig met exporteren…" });
+    setExportStatus({ tone: "muted", text: `Bezig met exporteren (${ext.toUpperCase()})…` });
     try {
       await exportQr(ext, kind, activePayload, exportSettings);
-      setExportStatus({ tone: "ok", text: "Het bestand is gedownload." });
+      setExportStatus({ tone: "ok", text: `${ext.toUpperCase()}-bestand gedownload.` });
     } catch {
       setExportStatus({
         tone: "warn",
-        text: "Exporteren is niet gelukt. Probeer een kortere tekst of een andere kleur.",
+        text: "Exporteren mislukt. Probeer een kortere tekst of een hoger contrast.",
       });
     } finally {
       setExporting(false);
@@ -480,11 +489,13 @@ export default function QRPage() {
     if (!activePayload || exporting) return;
     try {
       await navigator.clipboard.writeText(activePayload);
-      setExportStatus({ tone: "ok", text: "De inhoud staat op het klembord." });
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+      setExportStatus({ tone: "ok", text: "Inhoud gekopieerd naar klembord." });
     } catch {
       setExportStatus({
         tone: "warn",
-        text: "Kopiëren lukt niet in deze browser. Selecteer de tekst hierboven.",
+        text: "Kopiëren lukt niet in deze browser. Selecteer de tekst handmatig.",
       });
     }
   }
@@ -493,38 +504,42 @@ export default function QRPage() {
     <AppLayout
       title="QR Generator"
       subtitle="Hier kun je QR-codes maken (die automatisch redirecten naar enkele zaken die geïmplementeerd zijn in de tool)."
+      actions={
+        <div className="flex items-center gap-2 print:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-8 border-slate-200 text-[#041c3a]"
+            disabled={!canExport}
+            onClick={() => window.print()}
+          >
+            <Printer className="h-3.5 w-3.5 text-slate-400" />
+            Afdrukken
+          </Button>
+          <Button
+            type="button"
+            className="h-8 bg-[#ed6425] text-white hover:bg-[#d5571f]"
+            disabled={!canExport}
+            onClick={() => void onExport("png")}
+          >
+            {exporting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Download PNG
+          </Button>
+        </div>
+      }
     >
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] print:block">
-        <div className="flex flex-col gap-6 print:hidden">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg font-semibold text-[#081C3C]">Inhoud</CardTitle>
-              <CardDescription>Kies wat de QR-code moet doen.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div role="group" aria-label="Type QR-code" className="flex flex-wrap gap-2">
-                {KINDS.map((item) => {
-                  const selected = kind === item.id;
-                  return (
-                    <Button
-                      key={item.id}
-                      type="button"
-                      variant="outline"
-                      aria-pressed={selected}
-                      onClick={() => setKind(item.id)}
-                      className={cn(
-                        "rounded-full px-4",
-                        selected
-                          ? "border-[#081C3C] bg-[#081C3C] text-white hover:bg-[#081C3C] hover:text-white"
-                          : "bg-white text-[#081C3C]",
-                      )}
-                    >
-                      {item.label}
-                    </Button>
-                  );
-                })}
-              </div>
-              <div className="-mt-2 flex flex-wrap items-center gap-1">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] print:block">
+        {/* ── Linkerkolom: Inhoud + Uiterlijk ── */}
+        <div className="min-w-0 space-y-5 print:hidden">
+          {/* Inhoud */}
+          <section className="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+            <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-[#041c3a]">Inhoud</h2>
+              <div className="flex items-center gap-1">
                 {LEGACY_KINDS.map((item) => (
                   <button
                     key={item.id}
@@ -532,293 +547,406 @@ export default function QRPage() {
                     aria-pressed={kind === item.id}
                     onClick={() => setKind(item.id)}
                     className={cn(
-                      "rounded px-1.5 py-0.5 text-xs transition-colors",
+                      "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
                       kind === item.id
                         ? "bg-slate-200 text-slate-700"
-                        : "text-slate-400 hover:text-slate-600",
+                        : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
                     )}
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
+            </header>
+
+            <div className="space-y-4 p-5">
+              {/* Type selector */}
+              <div
+                role="group"
+                aria-label="Type QR-code"
+                className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100/90 p-1 sm:grid-cols-5"
+              >
+                {KINDS.map((item) => {
+                  const selected = kind === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setKind(item.id)}
+                      className={cn(
+                        "rounded-md px-2.5 py-1.5 text-xs transition-all",
+                        selected
+                          ? "bg-white font-semibold text-[#041c3a] shadow-2xs ring-1 ring-slate-200/70"
+                          : "font-medium text-slate-500 hover:text-[#041c3a]",
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
 
               {kind === "url" && (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="qr-url">Link</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="qr-url" className="text-xs text-slate-600">
+                    Link
+                  </Label>
                   <Input
                     id="qr-url"
                     value={fields.url}
-                    placeholder="https://"
+                    placeholder="https://www.afcgent.be"
                     onChange={(event) => patchFields({ url: event.target.value })}
+                    className={cn(inputClass, "h-9")}
                   />
+                  {fieldMessage && (
+                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
+                  )}
                 </div>
               )}
 
               {kind === "phone" && (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="qr-phone">Telefoonnummer</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="qr-phone" className="text-xs text-slate-600">
+                    Telefoonnummer
+                  </Label>
                   <Input
                     id="qr-phone"
                     type="tel"
                     value={fields.phone}
                     placeholder="0470 12 34 56"
                     onChange={(event) => patchFields({ phone: event.target.value })}
+                    className={cn(inputClass, "h-9")}
                   />
-                  <p className="text-xs text-slate-500">
-                    Begint het nummer met 0, dan wordt het een Belgisch nummer (+32).
+                  <p className="text-xs text-slate-400">
+                    Begint het nummer met 0, dan wordt het automatisch aangevuld met +32.
                   </p>
+                  {fieldMessage && (
+                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
+                  )}
                 </div>
               )}
 
               {kind === "email" && (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="qr-email">E-mailadres</Label>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qr-email" className="text-xs text-slate-600">
+                      E-mailadres
+                    </Label>
                     <Input
                       id="qr-email"
                       type="email"
                       value={fields.email}
-                      placeholder="naam@voorbeeld.be"
+                      placeholder="naam@afcgent.be"
                       onChange={(event) => patchFields({ email: event.target.value })}
+                      className={cn(inputClass, "h-9")}
                     />
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="qr-subject">Onderwerp optioneel</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qr-subject" className="text-xs text-slate-600">
+                      Onderwerp <span className="font-normal text-slate-400">(optioneel)</span>
+                    </Label>
                     <Input
                       id="qr-subject"
                       value={fields.emailSubject}
                       onChange={(event) => patchFields({ emailSubject: event.target.value })}
+                      className={cn(inputClass, "h-9")}
                     />
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="qr-body">Bericht optioneel</Label>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qr-body" className="text-xs text-slate-600">
+                      Bericht <span className="font-normal text-slate-400">(optioneel)</span>
+                    </Label>
                     <Textarea
                       id="qr-body"
                       value={fields.emailBody}
                       rows={3}
                       onChange={(event) => patchFields({ emailBody: event.target.value })}
+                      className={inputClass}
                     />
                   </div>
-                </div>
-              )}
-
-              {kind === "tickettailor" && (
-                <div className="flex flex-col gap-3">
-                  <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                    Verouderd: nieuwe events gebruiken de eigen ticketing. Kies daarvoor{" "}
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => setKind("ticketing")}
-                    >
-                      Ticketing
-                    </button>
-                    .
-                  </p>
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="qr-tt-event">Gepubliceerd event</Label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        disabled={ttLoading}
-                        onClick={() => void refetchTt()}
-                        className="text-slate-500"
-                      >
-                        Vernieuwen
-                      </Button>
-                    </div>
-                    <select
-                      id="qr-tt-event"
-                      className={controlClass}
-                      value={fields.ticketTailorEventId}
-                      disabled={ttLoading || Boolean(ttError)}
-                      onChange={(event) => onSelectTicketTailorEvent(event.target.value)}
-                    >
-                      <option value="">
-                        {ttLoading
-                          ? "Events laden…"
-                          : publishedTtEvents.length === 0
-                            ? "Geen published events"
-                            : "Kies een event…"}
-                      </option>
-                      {publishedTtEvents.map((event) => (
-                        <option key={event.id} value={event.id}>
-                          {formatTtOptionLabel(event)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {ttError && (
-                    <p className={cn("text-sm", toneClass("error"))}>{ttError}</p>
+                  {fieldMessage && (
+                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
                   )}
-
-                  {!ttError && !ttLoading && publishedTtEvents.length === 0 && (
-                    <p className={cn("text-sm", toneClass("hint"))}>
-                      Er zijn geen events met status Published in TicketTailor.
-                    </p>
-                  )}
-
-                  {fields.ticketTailorEventId && fields.url && (
-                    <p className="text-xs break-all text-slate-500">
-                      QR-link: {fields.url}
-                    </p>
-                  )}
-
-                  <p className={cn("text-sm", toneClass(fieldTone))}>{fieldMessage}</p>
                 </div>
               )}
 
               {kind === "ticketing" && (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1.5">
+                <div className="space-y-2.5">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="qr-ticket-event">Komend event</Label>
-                      <Button
+                      <Label htmlFor="qr-ticket-event" className="text-xs text-slate-600">
+                        Komend event
+                      </Label>
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="xs"
                         disabled={tkLoading}
                         onClick={() => void refetchTk()}
-                        className="text-slate-500"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-[#041c3a] disabled:opacity-50"
                       >
+                        <RefreshCw className={cn("h-3 w-3", tkLoading && "animate-spin")} />
                         Vernieuwen
-                      </Button>
+                      </button>
                     </div>
-                    <select
-                      id="qr-ticket-event"
-                      className={controlClass}
-                      value={fields.ticketEventId}
-                      disabled={tkLoading || Boolean(tkError)}
-                      onChange={(event) => onSelectTicketEvent(event.target.value)}
+                    <Select
+                      value={effectiveFields.ticketEventId}
+                      onValueChange={onSelectTicketEvent}
+                      disabled={tkLoading || Boolean(tkError) || ticketEvents.length === 0}
                     >
-                      <option value="">
-                        {tkLoading
-                          ? "Events laden…"
-                          : ticketEvents.length === 0
-                            ? "Geen komende events met ticketing"
-                            : "Kies een event…"}
-                      </option>
-                      {ticketEvents.map((event) => (
-                        <option key={event.id} value={event.id}>
-                          {formatTicketEventLabel(event)}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        id="qr-ticket-event"
+                        className="w-full border-slate-200 bg-white text-sm data-[size=default]:h-9"
+                      >
+                        <SelectValue
+                          placeholder={
+                            tkLoading
+                              ? "Events laden…"
+                              : ticketEvents.length === 0
+                                ? "Geen komende events met ticketing"
+                                : "Kies een event…"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        {ticketEvents.map((event) => (
+                          <SelectItem key={event.id} value={event.id}>
+                            {formatTicketEventLabel(event)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
-                  {tkError && <p className={cn("text-sm", toneClass("error"))}>{tkError}</p>}
+                  {tkError && <p className={cn("text-xs", toneClass("error"))}>{tkError}</p>}
 
                   {!tkError && !tkLoading && ticketEvents.length === 0 && (
-                    <p className={cn("text-sm", toneClass("hint"))}>
-                      Geen komende events met ticketing. Zet ticketing aan bij een event (sectie
-                      Ticketing in het eventformulier).{" "}
-                      <Link to="/ticketing" className="underline">
+                    <p className="text-xs text-slate-500">
+                      Geen komende events met ticketing actief.{" "}
+                      <Link to="/ticketing" className="font-medium text-[#ed6425] hover:underline">
                         Naar Ticketing
                       </Link>
                     </p>
                   )}
 
-                  {fields.ticketEventId && fields.url && (
-                    <p className="text-xs break-all text-slate-500">QR-link: {fields.url}</p>
+                  {effectiveFields.ticketEventId && effectiveFields.url && (
+                    <p className="break-all font-mono text-[11px] text-slate-400">
+                      {effectiveFields.url}
+                    </p>
                   )}
-
-                  <p className={cn("text-sm", toneClass(fieldTone))}>{fieldMessage}</p>
+                  {fieldMessage && (
+                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
+                  )}
                 </div>
               )}
+
               {kind === "feedback" && (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1.5">
+                <div className="space-y-2.5">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="qr-feedback-form">Actief feedbackformulier</Label>
-                      <Button
+                      <Label htmlFor="qr-feedback-form" className="text-xs text-slate-600">
+                        Open feedbackformulier
+                      </Label>
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="xs"
                         disabled={fbLoading}
                         onClick={() => void refetchFb()}
-                        className="text-slate-500"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-[#041c3a] disabled:opacity-50"
                       >
+                        <RefreshCw className={cn("h-3 w-3", fbLoading && "animate-spin")} />
                         Vernieuwen
-                      </Button>
+                      </button>
                     </div>
-                    <select
-                      id="qr-feedback-form"
-                      className={controlClass}
-                      value={fields.feedbackFormId}
-                      disabled={fbLoading || Boolean(fbError)}
-                      onChange={(event) => onSelectFeedbackForm(event.target.value)}
+                    <Select
+                      value={effectiveFields.feedbackFormId}
+                      onValueChange={onSelectFeedbackForm}
+                      disabled={fbLoading || Boolean(fbError) || openFeedbackForms.length === 0}
                     >
-                      <option value="">
-                        {fbLoading
-                          ? "Formulieren laden…"
-                          : openFeedbackForms.length === 0
-                            ? "Geen open feedbackformulieren"
-                            : "Kies een formulier…"}
-                      </option>
-                      {openFeedbackForms.map((form) => (
-                        <option key={form.id} value={form.id}>
-                          {form.titel} · open tot {formatDateTime(form.closes_at)}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        id="qr-feedback-form"
+                        className="w-full border-slate-200 bg-white text-sm data-[size=default]:h-9"
+                      >
+                        <SelectValue
+                          placeholder={
+                            fbLoading
+                              ? "Formulieren laden…"
+                              : openFeedbackForms.length === 0
+                                ? "Geen open feedbackformulieren"
+                                : "Kies een formulier…"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        {openFeedbackForms.map((form) => (
+                          <SelectItem key={form.id} value={form.id}>
+                            {form.titel} · open tot {formatDateTime(form.closes_at)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
-                  {fbError && <p className={cn("text-sm", toneClass("error"))}>{fbError}</p>}
+                  {fbError && <p className={cn("text-xs", toneClass("error"))}>{fbError}</p>}
 
                   {!fbError && !fbLoading && openFeedbackForms.length === 0 && (
-                    <p className={cn("text-sm", toneClass("hint"))}>
-                      Er zijn geen gepubliceerde formulieren waarvan de sluitingsdatum nog niet voorbij is.{" "}
-                      <Link to="/feedback" className="underline">
+                    <p className="text-xs text-slate-500">
+                      Er zijn geen open feedbackformulieren.{" "}
+                      <Link to="/feedback" className="font-medium text-[#ed6425] hover:underline">
                         Naar Feedback
                       </Link>
                     </p>
                   )}
 
-                  {fields.feedbackFormId && fields.url && (
-                    <p className="text-xs break-all text-slate-500">QR-link: {fields.url}</p>
+                  {effectiveFields.feedbackFormId && effectiveFields.url && (
+                    <p className="break-all font-mono text-[11px] text-slate-400">
+                      {effectiveFields.url}
+                    </p>
                   )}
-
-                  <p className={cn("text-sm", toneClass(fieldTone))}>{fieldMessage}</p>
+                  {fieldMessage && (
+                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
+                  )}
                 </div>
               )}
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg font-semibold text-[#081C3C]">Uiterlijk</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div role="group" aria-label="Huisstijl" className="flex flex-wrap gap-2">
-                {PRESETS.map((preset) => {
-                  const selected = preset.fg === appearance.fg && preset.bg === appearance.bg;
-                  return (
-                    <Button
-                      key={preset.id}
+              {kind === "tickettailor" && (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs text-slate-500">
+                    Verouderd: nieuwe events gebruiken de eigen ticketing.{" "}
+                    <button
                       type="button"
-                      variant="outline"
-                      aria-pressed={selected}
-                      onClick={() => patchAppearance({ fg: preset.fg, bg: preset.bg })}
-                      className={cn(
-                        "rounded-full px-4",
-                        selected
-                          ? "border-[#081C3C] bg-[#081C3C] text-white hover:bg-[#081C3C] hover:text-white"
-                          : "bg-white text-[#081C3C]",
-                      )}
+                      className="font-medium text-[#041c3a] underline underline-offset-2"
+                      onClick={() => setKind("ticketing")}
                     >
-                      {preset.label}
-                    </Button>
-                  );
-                })}
+                      Ga naar Ticketing
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="qr-tt-event" className="text-xs text-slate-600">
+                        Gepubliceerd TicketTailor-event
+                      </Label>
+                      <button
+                        type="button"
+                        disabled={ttLoading}
+                        onClick={() => void refetchTt()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-[#041c3a] disabled:opacity-50"
+                      >
+                        <RefreshCw className={cn("h-3 w-3", ttLoading && "animate-spin")} />
+                        Vernieuwen
+                      </button>
+                    </div>
+                    <Select
+                      value={effectiveFields.ticketTailorEventId}
+                      onValueChange={onSelectTicketTailorEvent}
+                      disabled={ttLoading || Boolean(ttError) || publishedTtEvents.length === 0}
+                    >
+                      <SelectTrigger
+                        id="qr-tt-event"
+                        className="w-full border-slate-200 bg-white text-sm data-[size=default]:h-9"
+                      >
+                        <SelectValue
+                          placeholder={
+                            ttLoading
+                              ? "Events laden…"
+                              : publishedTtEvents.length === 0
+                                ? "Geen gepubliceerde events"
+                                : "Kies een event…"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        {publishedTtEvents.map((event) => (
+                          <SelectItem key={event.id} value={event.id}>
+                            {formatTtOptionLabel(event)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {ttError && <p className={cn("text-xs", toneClass("error"))}>{ttError}</p>}
+
+                  {!ttError && !ttLoading && publishedTtEvents.length === 0 && (
+                    <p className="text-xs text-slate-500">
+                      Er zijn geen events met status Published in TicketTailor.
+                    </p>
+                  )}
+
+                  {effectiveFields.ticketTailorEventId && effectiveFields.url && (
+                    <p className="break-all font-mono text-[11px] text-slate-400">
+                      {effectiveFields.url}
+                    </p>
+                  )}
+                  {fieldMessage && (
+                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Uiterlijk */}
+          <section className="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+            <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-[#041c3a]">Uiterlijk</h2>
+              {!isDefaultAppearance && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAppearance((cur) => ({
+                      ...DEFAULT_APPEARANCE,
+                      caption: cur.caption,
+                      exportSize: cur.exportSize,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 transition-colors hover:text-[#041c3a]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Standaard
+                </button>
+              )}
+            </header>
+
+            <div className="space-y-4 p-5">
+              {/* Huisstijl presets met kleurstalen */}
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-600">Huisstijl</Label>
+                <div role="group" aria-label="Huisstijl" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {PRESETS.map((preset) => {
+                    const selected = preset.fg === appearance.fg && preset.bg === appearance.bg;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => patchAppearance({ fg: preset.fg, bg: preset.bg })}
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all",
+                          selected
+                            ? "border-[#041c3a] bg-[#041c3a]/4 text-[#041c3a] ring-1 ring-[#041c3a]"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-[#041c3a]",
+                        )}
+                      >
+                        <span
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-300/80"
+                          style={{ background: preset.bg }}
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ background: preset.fg }}
+                          />
+                        </span>
+                        <span className="truncate">{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
+              {/* Aangepaste kleuren */}
               <div className="flex flex-col gap-3 sm:flex-row">
                 <HexColorField
-                  label="Kleur van de code"
+                  label="Codekleur"
                   value={appearance.fg}
                   onChange={(fg) => patchAppearance({ fg })}
                 />
@@ -829,64 +957,122 @@ export default function QRPage() {
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="qr-style">Stijl</Label>
-                <select
-                  id="qr-style"
-                  className={controlClass}
-                  value={appearance.style}
-                  onChange={(event) =>
-                    patchAppearance({ style: event.target.value as Appearance["style"] })
-                  }
-                >
-                  {STYLE_OPTIONS.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+              {/* Stijl & Foutcorrectie */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="qr-style" className="text-xs text-slate-600">
+                    Patroonstijl
+                  </Label>
+                  <Select
+                    value={appearance.style}
+                    onValueChange={(value) =>
+                      patchAppearance({ style: value as Appearance["style"] })
+                    }
+                  >
+                    <SelectTrigger
+                      id="qr-style"
+                      className="w-full border-slate-200 bg-white text-sm data-[size=default]:h-9"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      {STYLE_OPTIONS.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="qr-ec" className="text-xs text-slate-600">
+                      Foutcorrectie
+                    </Label>
+                    <span className="text-[11px] text-slate-400">Actief: {levelName(activeLevel)}</span>
+                  </div>
+                  <Select
+                    value={appearance.ec}
+                    onValueChange={(value) =>
+                      patchAppearance({ ec: value as Appearance["ec"] })
+                    }
+                  >
+                    <SelectTrigger
+                      id="qr-ec"
+                      className="w-full border-slate-200 bg-white text-sm data-[size=default]:h-9"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      {EC_OPTIONS.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
-              <label className="flex items-start gap-2 text-sm text-[#081C3C]">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 accent-[#081C3C]"
-                  checked={appearance.gradient}
-                  onChange={(event) => patchAppearance({ gradient: event.target.checked })}
-                />
-                Zacht verloop (gradient kleurwisseling)
-              </label>
-              <label className="flex items-start gap-2 text-sm text-[#081C3C]">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 accent-[#081C3C]"
-                  checked={appearance.accentEyes}
-                  onChange={(event) => patchAppearance({ accentEyes: event.target.checked })}
-                />
-                Oranje oogjes (in de hoeken)
-              </label>
-              <label className="flex items-start gap-2 text-sm text-[#081C3C]">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 accent-[#081C3C]"
-                  checked={appearance.logo}
-                  onChange={(event) => patchAppearance({ logo: event.target.checked })}
-                />
-                AFC-logo (in het midden)
-              </label>
-              <p className="text-xs leading-relaxed text-slate-500">
-                Lichte achtergrond → logo donkerblauw
-                <br />
-                Donkere achtergrond → logo wit
-              </p>
+              {/* Opties */}
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-slate-50/40">
+                <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                  <div>
+                    <span className="block font-medium text-[#041c3a]">Kleurverloop</span>
+                    <span className="text-[11px] text-slate-400">
+                      Subtiele gradient over de QR-code
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 accent-[#041c3a]"
+                    checked={appearance.gradient}
+                    onChange={(event) => patchAppearance({ gradient: event.target.checked })}
+                  />
+                </label>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <Label htmlFor="qr-logo-size">Grootte van het logo</Label>
-                    <span className="text-slate-500">
+                <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                  <div>
+                    <span className="block font-medium text-[#041c3a]">Oranje hoekaccenten</span>
+                    <span className="text-[11px] text-slate-400">
+                      AFC-oranje op de drie zoekpatronen in de hoeken
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 accent-[#041c3a]"
+                    checked={appearance.accentEyes}
+                    onChange={(event) => patchAppearance({ accentEyes: event.target.checked })}
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                  <div>
+                    <span className="block font-medium text-[#041c3a]">AFC-logo in het midden</span>
+                    <span className="text-[11px] text-slate-400">
+                      Past zich automatisch aan ({isLight(appearance.bg) ? "donkerblauw" : "wit"})
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 accent-[#041c3a]"
+                    checked={appearance.logo}
+                    onChange={(event) => patchAppearance({ logo: event.target.checked })}
+                  />
+                </label>
+              </div>
+
+              {/* Sliders */}
+              <div className="grid gap-4 pt-1 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <Label htmlFor="qr-logo-size" className="text-xs text-slate-600">
+                      Logogrootte
+                    </Label>
+                    <span className="text-[11px] text-slate-400">
                       {logoSizeName(appearance.logoSize)}
-                      {logoLimited ? ", begrensd" : ""}
+                      {logoLimited ? " (begrensd)" : ""}
                     </span>
                   </div>
                   <input
@@ -898,13 +1084,17 @@ export default function QRPage() {
                     disabled={!appearance.logo}
                     value={appearance.logoSize}
                     onChange={(event) => patchAppearance({ logoSize: Number(event.target.value) })}
-                    className="accent-[#081C3C] disabled:opacity-40"
+                    className="w-full accent-[#041c3a] disabled:opacity-35"
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <Label htmlFor="qr-quiet">Rustzone</Label>
-                    <span className="text-slate-500">{Math.round(appearance.quiet * 100)}%</span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <Label htmlFor="qr-quiet" className="text-xs text-slate-600">
+                      Rustzone (marge)
+                    </Label>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {Math.round(appearance.quiet * 100)}%
+                    </span>
                   </div>
                   <input
                     id="qr-quiet"
@@ -914,150 +1104,172 @@ export default function QRPage() {
                     step={0.005}
                     value={appearance.quiet}
                     onChange={(event) => patchAppearance({ quiet: Number(event.target.value) })}
-                    className="accent-[#081C3C]"
+                    className="w-full accent-[#041c3a]"
                   />
                 </div>
               </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="qr-ec">Foutcorrectie</Label>
-                <select
-                  id="qr-ec"
-                  className={controlClass}
-                  value={appearance.ec}
-                  onChange={(event) =>
-                    patchAppearance({ ec: event.target.value as Appearance["ec"] })
-                  }
-                >
-                  {EC_OPTIONS.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-slate-500">Nu actief: {levelName(activeLevel)}.</p>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
 
-        <Card className="lg:sticky lg:top-6 print:static print:bg-transparent print:ring-0">
-          <CardHeader className="print:hidden">
-            <CardTitle className="text-lg font-semibold text-[#081C3C]">Resultaat</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div
-              id="qr-print-sheet"
-              className={cn(
-                "relative rounded-2xl border border-black/5 p-4",
-                showSample && "pt-8",
-              )}
-              style={{ background: appearance.bg }}
-            >
-              {showSample && (
-                <span className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#EC6525] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
-                  VOORBEELD
+        {/* ── Rechterkolom: Voorbeeld & Export ── */}
+        <aside className="lg:sticky lg:top-24 print:static">
+          <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs print:border-0 print:bg-transparent print:shadow-none">
+            <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 print:hidden">
+              <h2 className="text-sm font-semibold text-[#041c3a]">Voorbeeld</h2>
+              {showSample ? (
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                  Voorbeeldcode
+                </span>
+              ) : awaitingScan ? (
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Controleren…
+                </span>
+              ) : scanTone === "ok" && contrast.tone === "ok" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/70">
+                  <CheckCircle2 className="h-3 w-3" /> Scanbaar
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70">
+                  <AlertTriangle className="h-3 w-3" /> Let op
                 </span>
               )}
+            </header>
+
+            {/* QR canvas */}
+            <div className="border-b border-slate-100 bg-[#f0f2f5] p-5 print:border-0 print:bg-transparent print:p-0">
               <div
-                ref={frameRef}
-                className="mx-auto aspect-square w-full max-w-[360px] [&_svg]:h-full [&_svg]:w-full"
-              />
-              {appearance.caption && (
-                <p
-                  className="mt-2 text-center text-sm font-bold"
-                  style={{ color: isLight(appearance.bg) ? "#081C3C" : "#FFFFFF" }}
-                >
-                  {appearance.caption}
-                </p>
-              )}
+                id="qr-print-sheet"
+                className={cn(
+                  "relative mx-auto max-w-[320px] rounded-xl border border-black/8 p-4 shadow-2xs print:max-w-[360px] print:border-0 print:shadow-none",
+                  showSample && "pt-8 print:pt-4",
+                )}
+                style={{ background: appearance.bg }}
+              >
+                {showSample && (
+                  <span className="absolute left-1/2 top-2.5 -translate-x-1/2 rounded-full bg-[#ed6425] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white print:hidden">
+                    VOORBEELD
+                  </span>
+                )}
+                <div
+                  ref={frameRef}
+                  className="mx-auto aspect-square w-full [&_svg]:h-full [&_svg]:w-full"
+                />
+                {appearance.caption && (
+                  <p
+                    className="mt-2 text-center text-sm font-bold"
+                    style={{ color: isLight(appearance.bg) ? "#041c3a" : "#FFFFFF" }}
+                  >
+                    {appearance.caption}
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-col gap-3 print:hidden">
-              <p className={cn("text-sm", toneClass(contrast.tone))}>{contrast.text}</p>
-              <p className="text-sm text-slate-500">
-                {appearance.logo
-                  ? `Logo past zich aan: ${isLight(appearance.bg) ? "donkerblauw" : "wit"}, op basis van de achtergrond.`
-                  : "Het logo staat uit."}
-              </p>
-              {scanText && <p className={cn("text-sm", toneClass(scanTone))}>{scanText}</p>}
+            {/* Bijschrift, inhoud & export */}
+            <div className="space-y-4 p-4 print:hidden">
+              {/* Compacte kwaliteitscheck */}
+              <div className="space-y-1 rounded-lg border border-slate-200/70 bg-slate-50/60 px-3 py-2.5 text-xs">
+                <p className={toneClass(contrast.tone)}>{contrast.text}</p>
+                {scanText && <p className={toneClass(scanTone)}>{scanText}</p>}
+              </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="qr-caption">Tekst onder de code optioneel</Label>
+              {/* Bijschrift */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="qr-caption" className="text-xs text-slate-600">
+                    Bijschrift <span className="font-normal text-slate-400">(optioneel)</span>
+                  </Label>
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {appearance.caption.length}/60
+                  </span>
+                </div>
                 <Input
                   id="qr-caption"
                   maxLength={60}
                   value={appearance.caption}
-                  placeholder="Bijvoorbeeld de naam van het event"
+                  placeholder="bv. Naam van het event"
                   onChange={(event) => patchAppearance({ caption: event.target.value.slice(0, 60) })}
+                  className={cn(inputClass, "h-9")}
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-[#081C3C]">Inhoud van de code (doublecheck)</h3>
-                <Button type="button" variant="outline" size="sm" disabled={!activePayload || exporting} onClick={onCopy}>
-                  Kopieer
-                </Button>
-              </div>
-              <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm break-all text-slate-600">
-                {derived.payload.ok
-                  ? derived.payload.value
-                  : "Nog geen geldige inhoud. De code hierboven is een voorbeeld."}
-              </p>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="qr-size">Resolutie</Label>
-                <select
-                  id="qr-size"
-                  className={controlClass}
-                  value={appearance.exportSize}
-                  onChange={(event) =>
-                    patchAppearance({ exportSize: Number(event.target.value) as Appearance["exportSize"] })
-                  }
-                >
-                  {EXPORT_SIZES.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <p className="text-xs leading-relaxed text-slate-500">
-                Om een export te doen, kies je een formaat. Je kunt altijd een png/jpg file plakken in
-                PowerPoint/Canva/...
-              </p>
-
-              <div className="flex flex-wrap gap-2">
-                {(["png", "jpg", "webp", "svg", "pdf"] as ExportExt[]).map((ext) => (
-                  <Button
-                    key={ext}
+              {/* Gecodeerde inhoud */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-600">Gecodeerde inhoud</span>
+                  <button
                     type="button"
-                    variant="outline"
-                    disabled={!canExport}
-                    onClick={() => void onExport(ext)}
-                    className="min-w-16 rounded-full bg-white uppercase"
+                    disabled={!activePayload || exporting}
+                    onClick={() => void onCopy()}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 transition-colors hover:text-[#041c3a] disabled:pointer-events-none disabled:opacity-40"
                   >
-                    {ext}
-                  </Button>
-                ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!canExport}
-                  onClick={() => window.print()}
-                  className="rounded-full bg-white"
-                >
-                  Afdrukken
-                </Button>
+                    {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                    {copied ? "Gekopieerd" : "Kopieer"}
+                  </button>
+                </div>
+                <p className="break-all rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-600">
+                  {derived.payload.ok
+                    ? derived.payload.value
+                    : "Vul links een geldige inhoud in om de QR-code te genereren."}
+                </p>
               </div>
-              {exportStatus && <p className={cn("text-sm", toneClass(exportStatus.tone))}>{exportStatus.text}</p>}
-              <p className="text-xs leading-relaxed text-slate-500">
-                Alle data die je hier intypt blijft lokaal in je browser, er wordt niks naar de server/IT gestuurd ;)
-              </p>
+
+              {/* Export */}
+              <div className="space-y-2.5 border-t border-slate-100 pt-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor="qr-size" className="text-xs text-slate-600">
+                    Exportresolutie
+                  </Label>
+                  <Select
+                    value={String(appearance.exportSize)}
+                    onValueChange={(value) =>
+                      patchAppearance({ exportSize: Number(value) as Appearance["exportSize"] })
+                    }
+                  >
+                    <SelectTrigger
+                      id="qr-size"
+                      className="w-44 border-slate-200 bg-white text-xs data-[size=default]:h-8"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      {EXPORT_SIZES.map((item) => (
+                        <SelectItem key={item.id} value={String(item.id)}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5">
+                  {EXPORT_FORMATS.map((ext) => (
+                    <Button
+                      key={ext}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canExport}
+                      onClick={() => void onExport(ext)}
+                      className="h-8 border-slate-200 bg-white text-xs font-semibold uppercase text-[#041c3a] hover:border-[#041c3a]/40 hover:bg-slate-50"
+                    >
+                      {ext}
+                    </Button>
+                  ))}
+                </div>
+
+                {exportStatus && (
+                  <p className={cn("text-xs", toneClass(exportStatus.tone))}>{exportStatus.text}</p>
+                )}
+
+                <p className="text-[11px] text-slate-400">
+                  Lokaal gegenereerd in je browser — gegevens worden niet verstuurd of opgeslagen.
+                </p>
+              </div>
             </div>
-          </CardContent>
-        </Card>
+          </section>
+        </aside>
       </div>
     </AppLayout>
   );

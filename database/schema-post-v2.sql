@@ -23,6 +23,7 @@ CREATE TABLE public.events (
   ticket_enabled boolean NOT NULL DEFAULT false,
   ticket_slug text,
   ticket_intro text,
+  ticket_description text,
   ticket_is_open boolean NOT NULL DEFAULT false,
   registration_opens_at timestamp with time zone,
   registration_closes_at timestamp with time zone,

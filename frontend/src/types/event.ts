@@ -107,6 +107,7 @@ export interface Event {
   ticket_enabled?: boolean;
   ticket_slug?: string | null;
   ticket_intro?: string | null;
+  ticket_description?: string | null;
   ticket_is_open?: boolean;
   registration_opens_at?: string | null;
   registration_closes_at?: string | null;
@@ -167,6 +168,7 @@ export interface EventFormData {
   ticket_enabled?: boolean;
   ticket_slug?: string | null;
   ticket_intro?: string | null;
+  ticket_description?: string | null;
   ticket_is_open?: boolean;
   registration_opens_at?: string | null;
   registration_closes_at?: string | null;

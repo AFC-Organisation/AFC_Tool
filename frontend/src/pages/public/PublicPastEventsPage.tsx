@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { PublicLayout } from '@/components/ticketing/PublicLayout';
+import { RichTextContent } from '@/components/ticketing/RichTextContent';
 import { usePublicPastEvents } from '@/hooks/useTicketing';
 import { formatEventDate } from '@/lib/datetime';
 import { ticketHomePath } from '@/lib/ticketing';
@@ -23,7 +24,7 @@ export default function PublicPastEventsPage() {
             Afgelopen events
           </h1>
           <p className="mt-6 text-lg leading-8 text-muted">
-            Eerdere AFC-evenementen. Deze zijn louter ter illustratie, inschrijven is niet meer mogelijk, tenzij je een tijdmachine hebt ;).
+            Eerdere AFC-evenementen. Deze zijn louter ter illustratie, inschrijven is niet meer mogelijk, <span className="text-sm text-muted">tenzij je een tijdmachine hebt ;)</span>.
           </p>
         </section>
 
@@ -55,9 +56,10 @@ export default function PublicPastEventsPage() {
                       Afgelopen
                     </p>
                     <h2 className="serif mt-3 text-3xl">{event.titel}</h2>
-                    <p className="mt-4 text-muted">
-                      {event.ticket_intro || event.beschrijving_website}
-                    </p>
+                    <RichTextContent
+                      content={event.ticket_intro || event.beschrijving_website}
+                      className="mt-4 text-[15px] leading-[1.65] text-muted"
+                    />
                     <dl className="mt-6 grid gap-3 text-sm">
                       {when ? (
                         <div>

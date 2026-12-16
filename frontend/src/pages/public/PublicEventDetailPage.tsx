@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicLayout } from '@/components/ticketing/PublicLayout';
 import { RegisterForm } from '@/components/ticketing/RegisterForm';
+import { RichTextContent } from '@/components/ticketing/RichTextContent';
 import {
   fetchEventBySlug,
   fetchEventTicketStatus,
@@ -78,7 +79,7 @@ export default function PublicEventDetailPage() {
   const cvRequired = status?.cvRequired ?? event.cv_required !== false;
   const canRegister = open && (!soldOut || waitlistEnabled);
   const waitlistMode = open && soldOut && waitlistEnabled;
-  const description = (event.beschrijving_website ?? '').trim();
+  const longText = event.ticket_description || event.ticket_intro || event.beschrijving_website;
   const img = imageUrl(event.ticket_image_path);
   const when = event.event_datum
     ? event.start_tijd
@@ -109,94 +110,112 @@ export default function PublicEventDetailPage() {
           <h1 className="serif mt-4 text-5xl leading-[1.05] sm:text-6xl">
             {event.titel}
           </h1>
-          <p className="mt-6 max-w-md text-lg leading-8 text-muted">
-            {event.ticket_intro || description || 'Schrijf je in voor dit event.'}
-          </p>
-          {description && event.ticket_intro ? (
-            <div className="mt-6 max-w-md whitespace-pre-wrap text-base leading-8 text-ink">
-              {description}
-            </div>
-          ) : null}
-          <dl className="mt-10 grid gap-5 text-sm">
-            {when ? (
-              <div>
-                <dt className="text-muted">Wanneer</dt>
-                <dd className="mt-1 text-base">{formatEventDate(when)}</dd>
-              </div>
-            ) : null}
-            {event.locatie ? (
-              <div>
-                <dt className="text-muted">Waar</dt>
-                <dd className="mt-1 text-base">{event.locatie}</dd>
-              </div>
-            ) : null}
-            {status?.maxDeelnemers != null ? (
-              <div>
-                <dt className="text-muted">Plaatsen</dt>
-                <dd className="mt-1 text-base">
-                  {status.confirmedCount} / {status.maxDeelnemers} bevestigd
-                  {status.waitlistCount > 0
-                    ? ` · ${status.waitlistCount} op wachtlijst`
-                    : ''}
-                </dd>
-              </div>
-            ) : null}
-            {(event.registration_opens_at || event.registration_closes_at) && (
-              <div>
-                <dt className="text-muted">Inschrijfperiode</dt>
-                <dd className="mt-1 text-base">
-                  {event.registration_opens_at
-                    ? formatEventDate(event.registration_opens_at)
-                    : 'Nu'}
-                  {' → '}
-                  {event.registration_closes_at
-                    ? formatEventDate(event.registration_closes_at)
-                    : 'geen einddatum'}
-                </dd>
-              </div>
-            )}
-          </dl>
+          {(when ||
+            event.locatie ||
+            status?.maxDeelnemers != null ||
+            event.registration_opens_at ||
+            event.registration_closes_at) && (
+            <dl className="mt-8 grid gap-4 border-b border-line pb-7 text-sm">
+              {when ? (
+                <div>
+                  <dt className="text-muted">Wanneer</dt>
+                  <dd className="mt-0.5 text-[15px] font-medium text-ink">
+                    {formatEventDate(when)}
+                  </dd>
+                </div>
+              ) : null}
+              {event.locatie ? (
+                <div>
+                  <dt className="text-muted">Waar</dt>
+                  <dd className="mt-0.5 text-[15px] font-medium text-ink">{event.locatie}</dd>
+                </div>
+              ) : null}
+              {status?.maxDeelnemers != null ? (
+                <div>
+                  <dt className="text-muted">Plaatsen</dt>
+                  <dd className="mt-0.5 text-[15px] font-medium text-ink">
+                    {status.confirmedCount} / {status.maxDeelnemers} bevestigd
+                    {status.waitlistCount > 0
+                      ? ` · ${status.waitlistCount} op wachtlijst`
+                      : ''}
+                  </dd>
+                </div>
+              ) : null}
+              {(event.registration_opens_at || event.registration_closes_at) && (
+                <div>
+                  <dt className="text-muted">Inschrijfperiode</dt>
+                  <dd className="mt-0.5 text-[15px] font-medium text-ink">
+                    {event.registration_opens_at
+                      ? formatEventDate(event.registration_opens_at)
+                      : 'Nu'}
+                    {' → '}
+                    {event.registration_closes_at
+                      ? formatEventDate(event.registration_closes_at)
+                      : 'geen einddatum'}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          <RichTextContent
+            content={longText}
+            fallback="Schrijf je in voor dit event."
+            className="mt-7 text-[15px] leading-[1.7] text-muted"
+          />
+
           <p className="mt-8">
             <Link to={ticketHomePath()} className="text-sm text-muted hover:text-ink">
               ← Alle events
             </Link>
           </p>
         </section>
-        <section className="rounded-[28px] border border-line bg-card p-6 sm:p-8">
-          {canRegister && event.ticket_slug ? (
-            <>
-              <h2 className="serif text-3xl">
-                {waitlistMode ? 'Wachtlijst' : 'Jouw gegevens'}
-              </h2>
-              <p className="mt-2 mb-8 text-sm text-muted">
-                {cvRequired
-                  ? 'Vul hieronder al jouw gegevens in. Voor dit evenement moet je bovendien een cv uploaden.'
-                  : 'Vul hieronder al jouw gegevens in.'}
-              </p>
-              <RegisterForm
-                eventSlug={event.ticket_slug}
-                cvRequired={cvRequired}
-                waitlistMode={waitlistMode}
-              />
-            </>
-          ) : (
-            <>
-              <h2 className="serif text-3xl">
-                {soldOut && open ? 'Volzet' : 'Niet beschikbaar'}
-              </h2>
-              <p className="mt-4 text-muted">
-                {soldOut && open
-                  ? 'Dit event is volzet en er is geen wachtlijst geopend.'
-                  : 'Inschrijven voor dit event is momenteel niet mogelijk.'}
-              </p>
-              <Link
-                to="/afgelopen"
-                className="mt-8 inline-flex rounded-full border border-line px-5 py-3 text-sm font-semibold"
-              >
-                Bekijk afgelopen events
-              </Link>
-            </>
-          )}
+        <section className="overflow-hidden rounded-3xl border border-line/90 bg-card shadow-[0_18px_45px_-22px_rgba(8,28,60,0.16)] lg:sticky lg:top-8">
+          <div className="h-1 w-full bg-gradient-to-r from-[#041c3a] via-[#041c3a] to-[#ec6525]" />
+          <div className="p-6 sm:p-8">
+            {canRegister && event.ticket_slug ? (
+              <>
+                <div className="mb-6 border-b border-line/70 pb-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="serif text-2xl sm:text-[28px] leading-tight text-ink">
+                      {waitlistMode ? 'Wachtlijst' : 'Jouw gegevens'}
+                    </h2>
+                    {cvRequired && (
+                      <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-accent">
+                        CV vereist
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-sm leading-6 text-muted">
+                    {cvRequired
+                      ? 'Vul hieronder je gegevens in en voeg je CV (PDF) toe om je plaats te reserveren.'
+                      : 'Vul hieronder je gegevens in om je inschrijving te voltooien.'}
+                  </p>
+                </div>
+                <RegisterForm
+                  eventSlug={event.ticket_slug}
+                  cvRequired={cvRequired}
+                  waitlistMode={waitlistMode}
+                />
+              </>
+            ) : (
+              <>
+                <h2 className="serif text-2xl sm:text-[28px] text-ink">
+                  {soldOut && open ? 'Volzet' : 'Niet beschikbaar'}
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-muted">
+                  {soldOut && open
+                    ? 'Dit event is volzet en er is geen wachtlijst geopend.'
+                    : 'Inschrijven voor dit event is momenteel niet mogelijk.'}
+                </p>
+                <Link
+                  to="/afgelopen"
+                  className="mt-6 inline-flex rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-paper/60"
+                >
+                  Bekijk afgelopen events
+                </Link>
+              </>
+            )}
+          </div>
         </section>
       </main>
     </PublicLayout>

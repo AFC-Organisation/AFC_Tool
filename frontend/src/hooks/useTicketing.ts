@@ -487,6 +487,7 @@ export async function updateEventTicketing(
       | 'ticket_enabled'
       | 'ticket_slug'
       | 'ticket_intro'
+      | 'ticket_description'
       | 'ticket_is_open'
       | 'registration_opens_at'
       | 'registration_closes_at'
@@ -494,7 +495,7 @@ export async function updateEventTicketing(
       | 'cv_required'
       | 'waitlist_enabled'
     >
-  >,
+  > & { max_deelnemers?: number | null },
 ) {
   const { error } = await supabase
     .from('events')

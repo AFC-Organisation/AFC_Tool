@@ -10,6 +10,7 @@ import AcademiejarenPage from "./pages/AcademiejarenPage"
 import EvenementenPage from "./pages/EvenementenPage"
 import DataAnalysePage from "./pages/DataAnalysePage"
 import TicketingPage from "./pages/TicketingPage"
+import TicketingEventSettingsPage from "./pages/TicketingEventSettingsPage"
 import MailingPage from "./pages/MailingPage"
 import QRPage from "./pages/QRPage"
 import TrashPage from "./pages/TrashPage"
@@ -91,7 +92,11 @@ const router = createBrowserRouter([
       {
         path: "/ticketing",
         element: <TicketingPage />,
-      },   
+      },
+      {
+        path: "/ticketing/:id",
+        element: <TicketingEventSettingsPage />,
+      },
       {
         path: "/mailing",
         element: <MailingPage />,
