@@ -258,9 +258,18 @@ async function sendViaPostal(
     });
   } catch (err) {
     const timedOut = err instanceof Error && err.name === 'TimeoutError';
+    const cause =
+      err instanceof Error
+        ? err.cause instanceof Error
+          ? err.cause.message
+          : err.message
+        : 'onbekende fout';
+    console.error('[api/mail] Postal niet bereikt', config.base, cause);
     return {
       ok: false,
-      error: timedOut ? 'Postal reageerde niet binnen 20 seconden.' : 'Postal is niet bereikbaar.',
+      error: timedOut
+        ? 'Postal reageerde niet binnen 20 seconden.'
+        : `Postal is niet bereikbaar (${cause}).`,
     };
   }
 
@@ -271,6 +280,7 @@ async function sendViaPostal(
 
   if (!res.ok || payload?.status !== 'success') {
     const detail = payload?.data?.message || payload?.data?.code;
+    console.error('[api/mail] Postal weigerde', res.status, payload?.data?.code ?? 'geen code');
     return {
       ok: false,
       error: detail ? `Postal: ${detail}` : `Postal antwoordde met HTTP ${res.status}.`,

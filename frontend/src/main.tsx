@@ -24,6 +24,7 @@ import PublicEventDetailPage from "./pages/public/PublicEventDetailPage"
 import PublicTicketPage from "./pages/public/PublicTicketPage"
 import PublicCancelPage from "./pages/public/PublicCancelPage"
 import PublicPastEventsPage from "./pages/public/PublicPastEventsPage"
+import DebugPage from "./pages/DebugPage"
 import WebsiteWallPage from "./pages/public/WebsiteWallPage"
 
 
@@ -138,6 +139,10 @@ const router = createBrowserRouter([
         path: "/ttoverview",
         element: <TTOverviewPage />,
       },  
+      {
+        path: "/debug",
+        element: <DebugPage />,
+      },
       {
         path: "/prullenbak",
         element: <TrashPage />,
