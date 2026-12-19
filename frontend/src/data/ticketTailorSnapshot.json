@@ -1,0 +1,71 @@
+{
+  "capturedAt": "2026-12-17T00:16:31.697Z",
+  "events": [
+    {
+      "id": "ev_9460496",
+      "name": "Company Visit x Case Night @ Deloitte",
+      "status": "close_sales",
+      "startIso": "2026-11-24T16:30:00+01:00",
+      "startFormatted": "Tue 24 Nov 2026 16:30",
+      "startUnix": 1795534200,
+      "totalIssuedTickets": 30,
+      "totalOrders": 30,
+      "url": "https://www.tickettailor.com/events/academicsforcompanies/2527491"
+    },
+    {
+      "id": "ev_9460493",
+      "name": "Company Visit x Case Night @ Delaware",
+      "status": "close_sales",
+      "startIso": "2026-11-18T16:30:00+01:00",
+      "startFormatted": "Wed 18 Nov 2026 16:30",
+      "startUnix": 1795015800,
+      "totalIssuedTickets": 7,
+      "totalOrders": 7,
+      "url": "https://www.tickettailor.com/events/academicsforcompanies/2527483"
+    },
+    {
+      "id": "ev_9379922",
+      "name": "The Big 4 Panel",
+      "status": "close_sales",
+      "startIso": "2026-11-17T19:45:00+01:00",
+      "startFormatted": "Tue 17 Nov 2026 19:45",
+      "startUnix": 1794941100,
+      "totalIssuedTickets": 55,
+      "totalOrders": 55,
+      "url": "https://www.tickettailor.com/events/academicsforcompanies/2500753"
+    },
+    {
+      "id": "ev_9317194",
+      "name": "Mastering the Application Process",
+      "status": "close_sales",
+      "startIso": "2026-11-04T19:30:00+01:00",
+      "startFormatted": "Wed 4 Nov 2026 19:30",
+      "startUnix": 1793817000,
+      "totalIssuedTickets": 31,
+      "totalOrders": 31,
+      "url": "https://www.tickettailor.com/events/academicsforcompanies/2483622"
+    },
+    {
+      "id": "ev_9189280",
+      "name": "Crack The Business Case",
+      "status": "close_sales",
+      "startIso": "2026-10-21T19:30:00+02:00",
+      "startFormatted": "Wed 21 Oct 2026 19:30",
+      "startUnix": 1792603800,
+      "totalIssuedTickets": 55,
+      "totalOrders": 55,
+      "url": "https://www.tickettailor.com/events/academicsforcompanies/2443665"
+    },
+    {
+      "id": "ev_9133777",
+      "name": "[OPENINGSEVENT] Entrepreneurship Night: From Campus To Company",
+      "status": "close_sales",
+      "startIso": "2026-10-06T19:15:00+02:00",
+      "startFormatted": "Tue 6 Oct 2026 19:15",
+      "startUnix": 1791306900,
+      "totalIssuedTickets": 57,
+      "totalOrders": 49,
+      "url": "https://www.tickettailor.com/events/academicsforcompanies/2429255"
+    }
+  ]
+}

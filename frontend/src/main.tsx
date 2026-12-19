@@ -24,6 +24,7 @@ import PublicEventDetailPage from "./pages/public/PublicEventDetailPage"
 import PublicTicketPage from "./pages/public/PublicTicketPage"
 import PublicCancelPage from "./pages/public/PublicCancelPage"
 import PublicPastEventsPage from "./pages/public/PublicPastEventsPage"
+import WebsiteWallPage from "./pages/public/WebsiteWallPage"
 
 
 const router = createBrowserRouter([
@@ -55,6 +56,18 @@ const router = createBrowserRouter([
   {
     path: "/afgelopen",
     element: <PublicPastEventsPage />,
+  },
+  {
+    path: "/embed/events",
+    element: <WebsiteWallPage kind="event" />,
+  },
+  {
+    path: "/embed/workshops",
+    element: <WebsiteWallPage kind="workshop" />,
+  },
+  {
+    path: "/embed/projects",
+    element: <WebsiteWallPage kind="project" />,
   },
   {
     path: "/ticket/:eventSlug/:token",

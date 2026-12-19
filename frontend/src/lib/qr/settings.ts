@@ -41,7 +41,6 @@ const KINDS = new Set<Kind>([
   "email",
   "ticketing",
   "feedback",
-  "tickettailor",
 ]);
 
 export const DEFAULT_APPEARANCE: Appearance = {

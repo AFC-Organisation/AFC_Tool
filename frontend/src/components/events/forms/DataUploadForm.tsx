@@ -23,7 +23,12 @@ import {
   Euro,
   TrendingUp,
   TrendingDown,
+  Ticket,
+  RefreshCw,
+  Loader2,
+  ExternalLink,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { Event, Registration, Feedback } from '../../../types/event';
 import {
   parseTallyCSV,
@@ -32,6 +37,7 @@ import {
   parseTicketTailorHTML,
   readFileAsText,
 } from '../../../lib/csvParser';
+import { computeTicketStats, useTicketRegistrations } from '@/hooks/useTicketing';
 
 interface DataUploadFormProps {
   event: Event;
@@ -42,7 +48,6 @@ interface DataUploadFormProps {
   onAddManualFeedback: (data: Partial<Feedback>) => Promise<boolean>;
   onMarkComplete: () => void;
   loading?: boolean;
-  onImportFromTicketTailorAPI: (ticketTailorEventId: string) => Promise<boolean>;
   /** Save the financial result (can be negative) back to the events table */
   onUpdateFinancieel: (value: number | null) => Promise<boolean>;
 }
@@ -67,7 +72,6 @@ export function DataUploadForm({
   onAddManualFeedback,
   onMarkComplete,
   loading,
-  onImportFromTicketTailorAPI,
   onUpdateFinancieel,
 }: DataUploadFormProps) {
   const [tallyState, setTallyState] = useState<UploadState>({ status: 'idle' });
@@ -80,7 +84,17 @@ export function DataUploadForm({
     email: '', schaal_1: '', schaal_2: '', schaal_3: '',
     wat_kon_beter: '', favo_onderdeel: '', andere_opmerkingen: '',
   });
-  const [ttEventId, setTtEventId] = useState('');
+  const [useAfcTicketing, setUseAfcTicketing] = useState(Boolean(event.ticket_enabled));
+  const {
+    registrations: afcRegs,
+    loading: afcLoading,
+    refetch: refetchAfc,
+  } = useTicketRegistrations(event.id);
+  const afcStats = computeTicketStats(afcRegs);
+  const afcActive = afcRegs.filter((r) => !r.cancelled_at);
+  const afcConfirmed = afcActive.filter((r) => !r.is_waitlisted);
+  const afcSample = (afcConfirmed.length > 0 ? afcConfirmed : afcActive).slice(0, 5);
+  const hasTicketing = Boolean(event.ticket_enabled) || afcRegs.length > 0;
 
   // Financial result state — seeded from event data
   const [financieelInput, setFinancieelInput] = useState<string>(
@@ -105,12 +119,6 @@ export function DataUploadForm({
   const financieelValue = financieelInput === '' ? null : parseFloat(financieelInput.replace(',', '.'));
   const isPositive = financieelValue !== null && !isNaN(financieelValue) && financieelValue >= 0;
   const isNegative = financieelValue !== null && !isNaN(financieelValue) && financieelValue < 0;
-
-  const handleAPIImport = async () => {
-    setTtState({ status: 'loading' });
-    const ok = await onImportFromTicketTailorAPI(ttEventId);
-    setTtState(ok ? { status: 'success' } : { status: 'error', message: 'API import mislukt' });
-  };
 
   const handleTallyUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -271,8 +279,20 @@ export function DataUploadForm({
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4">
-          <Tabs defaultValue="tally">
+          <Tabs defaultValue={hasTicketing ? 'afc' : 'tally'}>
             <TabsList className="mb-4 bg-slate-100 p-0.5">
+              <TabsTrigger
+                value="afc"
+                className="text-xs font-semibold data-[state=active]:bg-[#041c3a] data-[state=active]:text-white gap-1.5"
+              >
+                <Ticket className="w-3 h-3" />
+                AFC Ticketing
+                {afcStats.total > 0 && (
+                  <span className="ml-0.5 rounded-full bg-[#ed6425] px-1.5 py-0 text-[10px] font-bold text-white">
+                    {afcStats.total}
+                  </span>
+                )}
+              </TabsTrigger>
               <TabsTrigger
                 value="tally"
                 className="text-xs font-semibold data-[state=active]:bg-[#041c3a] data-[state=active]:text-white"
@@ -286,6 +306,141 @@ export function DataUploadForm({
                 TicketTailor
               </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="afc" className="space-y-3">
+              {!hasTicketing && !afcLoading ? (
+                <p className="text-xs text-slate-500">
+                  AFC Ticketing stond niet ingeschakeld voor dit event. Gebruik Tally, TicketTailor
+                  of voeg inschrijvingen manueel toe.
+                </p>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={useAfcTicketing}
+                        onChange={(e) => setUseAfcTicketing(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#ed6425]"
+                      />
+                      <span className="text-xs leading-relaxed text-[#041c3a]">
+                        <span className="font-semibold">
+                          Inschrijvingen rechtstreeks uit AFC Ticketing gebruiken
+                        </span>
+                        <span className="block text-slate-500">
+                          Deze inschrijvingen en check-ins staan al in de database voor dit event —
+                          je hoeft geen CSV te uploaden.
+                        </span>
+                      </span>
+                    </label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => void refetchAfc()}
+                      disabled={afcLoading}
+                      title="Inschrijvingen vernieuwen"
+                      className="h-7 w-7 shrink-0 text-slate-400 hover:text-[#041c3a]"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${afcLoading ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </div>
+
+                  {!useAfcTicketing && afcActive.length > 0 && (
+                    <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2">
+                      Bestaande AFC Ticketing-inschrijvingen staan al in de database. Wil je ze niet
+                      meerekenen, verwijder ze dan via{' '}
+                      <Link to="/ticketing" className="font-semibold underline">
+                        Ticketing → Deelnemers
+                      </Link>
+                      .
+                    </p>
+                  )}
+
+                  {afcLoading ? (
+                    <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ed6425]" />
+                      Inschrijvingen ophalen uit AFC Ticketing…
+                    </div>
+                  ) : afcActive.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Geen actieve inschrijvingen gevonden in AFC Ticketing voor dit event.
+                    </p>
+                  ) : (
+                    <div className={`space-y-3 transition-opacity ${useAfcTicketing ? 'opacity-100' : 'opacity-50'}`}>
+                      {/* Compacte samenvatting */}
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {afcStats.total} bevestigd
+                        </span>
+                        <span className="rounded-full bg-[#041c3a]/5 px-2.5 py-0.5 font-medium text-[#041c3a]">
+                          {afcStats.checkedIn} aanwezig
+                        </span>
+                        {afcStats.waitlisted > 0 && (
+                          <span className="rounded-full bg-[#ed6425]/10 px-2.5 py-0.5 font-medium text-[#c9561f]">
+                            {afcStats.waitlisted} wachtlijst
+                          </span>
+                        )}
+                        {afcStats.cancelled > 0 && (
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-500">
+                            {afcStats.cancelled} uitgeschreven
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Sample preview */}
+                      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 text-[11px] font-medium text-slate-500">
+                          <span>
+                            Voorbeeld ({afcSample.length} van {afcConfirmed.length || afcActive.length})
+                          </span>
+                          <Link
+                            to="/ticketing"
+                            className="inline-flex items-center gap-1 font-semibold text-[#ed6425] hover:underline"
+                          >
+                            Alle deelnemers <ExternalLink className="h-2.5 w-2.5" />
+                          </Link>
+                        </div>
+                        <ul className="divide-y divide-slate-100">
+                          {afcSample.map((reg) => {
+                            const checkedIn = Boolean(reg.checked_in || reg.checked_in_at);
+                            return (
+                              <li
+                                key={reg.id}
+                                className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium text-[#041c3a]">
+                                    {reg.naam || '—'}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-400">{reg.email}</p>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                    reg.is_waitlisted
+                                      ? 'bg-[#ed6425]/10 text-[#c9561f]'
+                                      : checkedIn
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-slate-100 text-slate-500'
+                                  }`}
+                                >
+                                  {reg.is_waitlisted
+                                    ? 'Wachtlijst'
+                                    : checkedIn
+                                      ? 'Aanwezig'
+                                      : 'Ingeschreven'}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </TabsContent>
 
             <TabsContent value="tally" className="space-y-3">
               <p className="text-xs text-slate-500">
@@ -349,25 +504,6 @@ export function DataUploadForm({
               </div>
               <input ref={ttCsvRef} type="file" accept=".csv" className="hidden" onChange={handleTTCsvUpload} />
               <input ref={ttHtmlRef} type="file" accept=".html,.htm" className="hidden" onChange={handleTTHtmlUpload} />
-              <div className="space-y-2">
-                <Label className={labelClass}>TicketTailor Event ID</Label>
-                <Input
-                  placeholder="ev_..."
-                  value={ttEventId}
-                  onChange={(e) => setTtEventId(e.target.value)}
-                  className={inputClass}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAPIImport}
-                  disabled={!ttEventId || ttState.status === 'loading'}
-                  className="border-[#041c3a]/20 text-[#041c3a] hover:bg-[#041c3a] hover:text-white text-xs"
-                >
-                  Via API importeren
-                </Button>
-              </div>
             </TabsContent>
           </Tabs>
 

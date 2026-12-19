@@ -1666,13 +1666,6 @@
   dependencies:
     undici-types "~7.16.0"
 
-"@types/nodemailer@^8.0.2":
-  version "8.0.2"
-  resolved "https://registry.npmjs.org/@types/nodemailer/-/nodemailer-8.0.2.tgz"
-  integrity sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==
-  dependencies:
-    "@types/node" "*"
-
 "@types/pako@^2.0.3":
   version "2.0.4"
   resolved "https://registry.npmjs.org/@types/pako/-/pako-2.0.4.tgz"
@@ -3629,11 +3622,6 @@ node-releases@^2.0.36:
   version "2.0.37"
   resolved "https://registry.npmjs.org/node-releases/-/node-releases-2.0.37.tgz"
   integrity sha512-1h5gKZCF+pO/o3Iqt5Jp7wc9rH3eJJ0+nh/CIoiRwjRxde/hAHyLPXYN4V3CqKAbiZPSeJFSWHmJsbkicta0Eg==
-
-nodemailer@^10.6.7:
-  version "10.6.7"
-  resolved "https://registry.npmjs.org/nodemailer/-/nodemailer-10.6.7.tgz"
-  integrity sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==
 
 npm-run-path@^4.0.1:
   version "4.0.1"

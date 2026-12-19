@@ -23,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTicketTailorEvents } from "@/hooks/useTicketTailorEvents";
 import { useOpenFeedbackForms } from "@/hooks/useFeedbackForms";
 import { feedbackPublicUrl } from "@/lib/feedback";
 import { useUpcomingTicketEvents } from "@/hooks/useTicketing";
@@ -36,7 +35,6 @@ import { exportQr, type ExportExt } from "@/lib/qr/exportQr";
 import { createStyledQr, prepareScan, resolvedEc, toDrawSettings } from "@/lib/qr/options";
 import {
   readPayload,
-  ticketTailorEventLink,
   type Kind,
   type PayloadFields,
 } from "@/lib/qr/payload";
@@ -52,7 +50,6 @@ import {
 import type { Appearance, QrDrawSettings } from "@/lib/qr/types";
 import { levelName } from "@/lib/qr/capacity";
 import { logoSizeName, scanSentence, verifyCode } from "@/lib/qr/verify";
-import type { TicketTailorEvent } from "@/types/tickettailor";
 
 const EMPTY_FIELDS: PayloadFields = {
   url: "",
@@ -60,7 +57,6 @@ const EMPTY_FIELDS: PayloadFields = {
   email: "",
   emailSubject: "",
   emailBody: "",
-  ticketTailorEventId: "",
   ticketEventId: "",
   feedbackFormId: "",
 };
@@ -71,11 +67,6 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "email", label: "E-mail" },
   { id: "ticketing", label: "Ticketing" },
   { id: "feedback", label: "Feedback" },
-];
-
-/** Verouderd: apart en minder opvallend getoond. */
-const LEGACY_KINDS: { id: Kind; label: string }[] = [
-  { id: "tickettailor", label: "[OUD] TicketTailor" },
 ];
 
 const EXPORT_FORMATS: ExportExt[] = ["png", "jpg", "webp", "svg", "pdf"];
@@ -181,17 +172,6 @@ function formatTicketEventLabel(event: AfcEvent) {
   return `${event.titel} · ${type ? `${type}, ` : ""}${date}${status}`;
 }
 
-function formatTtOptionLabel(event: TicketTailorEvent) {
-  const date = event.start?.date
-    ? new Intl.DateTimeFormat("nl-BE", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }).format(new Date(event.start.iso || `${event.start.date}T12:00:00`))
-    : null;
-  return date ? `${event.name} · ${date}` : event.name;
-}
-
 export default function QRPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [initialFeedbackParam] = useState(() => searchParams.get("feedback") ?? "");
@@ -217,14 +197,6 @@ export default function QRPage() {
   const [exportStatus, setExportStatus] = useState<{ tone: Tone; text: string } | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const ttEnabled = kind === "tickettailor";
-  const {
-    events: ttEvents,
-    loading: ttLoading,
-    error: ttError,
-    refetch: refetchTt,
-  } = useTicketTailorEvents(ttEnabled);
-
   const tkEnabled = kind === "ticketing";
   const {
     events: ticketEvents,
@@ -247,12 +219,7 @@ export default function QRPage() {
     setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const publishedTtEvents = useMemo(
-    () => ttEvents.filter((event) => event.status === "published"),
-    [ttEvents],
-  );
-
-  // Effectieve velden: synchroniseer afgeleide URL's voor Ticketing / Feedback / TicketTailor zonder extra renders
+  // Effectieve velden: synchroniseer afgeleide URL's voor Ticketing / Feedback zonder extra renders
   const effectiveFields = useMemo<PayloadFields>(() => {
     if (kind === "ticketing") {
       const ev = ticketEvents.find((e) => e.id === fields.ticketEventId);
@@ -268,13 +235,6 @@ export default function QRPage() {
       }
       return { ...fields, url: feedbackPublicUrl(form.slug) };
     }
-    if (kind === "tickettailor") {
-      const ev = publishedTtEvents.find((e) => e.id === fields.ticketTailorEventId);
-      if (!ev) {
-        return ttLoading ? fields : { ...fields, ticketTailorEventId: "", url: "" };
-      }
-      return { ...fields, url: ticketTailorEventLink(ev) ?? "" };
-    }
     return fields;
   }, [
     kind,
@@ -283,8 +243,6 @@ export default function QRPage() {
     tkLoading,
     openFeedbackForms,
     fbLoading,
-    publishedTtEvents,
-    ttLoading,
   ]);
 
   useEffect(() => {
@@ -452,22 +410,6 @@ export default function QRPage() {
     }
   }
 
-  function onSelectTicketTailorEvent(eventId: string) {
-    const event = publishedTtEvents.find((item) => item.id === eventId);
-    if (!event) {
-      patchFields({ ticketTailorEventId: "", url: "" });
-      return;
-    }
-    const link = ticketTailorEventLink(event);
-    patchFields({
-      ticketTailorEventId: event.id,
-      url: link ?? "",
-    });
-    if (!appearance.caption.trim()) {
-      patchAppearance({ caption: event.name.slice(0, 60) });
-    }
-  }
-
   async function onExport(ext: ExportExt) {
     if (!activePayload || !exportSettings || exporting) return;
     setExporting(true);
@@ -539,24 +481,6 @@ export default function QRPage() {
           <section className="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
             <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
               <h2 className="text-sm font-semibold text-[#041c3a]">Inhoud</h2>
-              <div className="flex items-center gap-1">
-                {LEGACY_KINDS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={kind === item.id}
-                    onClick={() => setKind(item.id)}
-                    className={cn(
-                      "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
-                      kind === item.id
-                        ? "bg-slate-200 text-slate-700"
-                        : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
             </header>
 
             <div className="space-y-4 p-5">
@@ -797,82 +721,6 @@ export default function QRPage() {
                   )}
 
                   {effectiveFields.feedbackFormId && effectiveFields.url && (
-                    <p className="break-all font-mono text-[11px] text-slate-400">
-                      {effectiveFields.url}
-                    </p>
-                  )}
-                  {fieldMessage && (
-                    <p className={cn("text-xs", toneClass(fieldTone))}>{fieldMessage}</p>
-                  )}
-                </div>
-              )}
-
-              {kind === "tickettailor" && (
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs text-slate-500">
-                    Verouderd: nieuwe events gebruiken de eigen ticketing.{" "}
-                    <button
-                      type="button"
-                      className="font-medium text-[#041c3a] underline underline-offset-2"
-                      onClick={() => setKind("ticketing")}
-                    >
-                      Ga naar Ticketing
-                    </button>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="qr-tt-event" className="text-xs text-slate-600">
-                        Gepubliceerd TicketTailor-event
-                      </Label>
-                      <button
-                        type="button"
-                        disabled={ttLoading}
-                        onClick={() => void refetchTt()}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-[#041c3a] disabled:opacity-50"
-                      >
-                        <RefreshCw className={cn("h-3 w-3", ttLoading && "animate-spin")} />
-                        Vernieuwen
-                      </button>
-                    </div>
-                    <Select
-                      value={effectiveFields.ticketTailorEventId}
-                      onValueChange={onSelectTicketTailorEvent}
-                      disabled={ttLoading || Boolean(ttError) || publishedTtEvents.length === 0}
-                    >
-                      <SelectTrigger
-                        id="qr-tt-event"
-                        className="w-full border-slate-200 bg-white text-sm data-[size=default]:h-9"
-                      >
-                        <SelectValue
-                          placeholder={
-                            ttLoading
-                              ? "Events laden…"
-                              : publishedTtEvents.length === 0
-                                ? "Geen gepubliceerde events"
-                                : "Kies een event…"
-                          }
-                        />
-                      </SelectTrigger>
-                      <SelectContent position="popper">
-                        {publishedTtEvents.map((event) => (
-                          <SelectItem key={event.id} value={event.id}>
-                            {formatTtOptionLabel(event)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {ttError && <p className={cn("text-xs", toneClass("error"))}>{ttError}</p>}
-
-                  {!ttError && !ttLoading && publishedTtEvents.length === 0 && (
-                    <p className="text-xs text-slate-500">
-                      Er zijn geen events met status Published in TicketTailor.
-                    </p>
-                  )}
-
-                  {effectiveFields.ticketTailorEventId && effectiveFields.url && (
                     <p className="break-all font-mono text-[11px] text-slate-400">
                       {effectiveFields.url}
                     </p>

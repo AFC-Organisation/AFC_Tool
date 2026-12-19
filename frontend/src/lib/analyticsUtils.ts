@@ -594,6 +594,7 @@ export function computeSourceDistribution(
   const counts: Record<string, number> = {};
 
   const BRON_LABELS: Record<string, string> = {
+    afc_ticket: 'AFC Ticketing',
     tally: 'Tally',
     ticket_tailor: 'Ticket Tailor',
     manueel: 'Manueel',

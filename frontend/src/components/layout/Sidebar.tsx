@@ -203,7 +203,7 @@ export function Sidebar() {
 
   
       <div className="mt-auto flex flex-col gap-1 px-3 pb-3 pt-2 border-t border-white/8">
-        <a
+        {/*<a
           href={ZOBIJZONDER}
           target="_blank"
           rel="noopener noreferrer"
@@ -212,7 +212,7 @@ export function Sidebar() {
           <SpotifyIcon className="h-3 w-3 shrink-0 text-white/25 transition-colors group-hover:text-white/65" />
           <span className="flex-1">🧡🧡ZOOO BIJZONDERRR🧡🧡</span>
           <ExternalLink className="h-2.5 w-2.5 shrink-0 text-white/20 transition-colors group-hover:text-white/45" />
-        </a>
+        </a>*/}
         <a
           href={SPOTIFY_PLAYLIST_AFC}
           target="_blank"
@@ -236,7 +236,7 @@ export function Sidebar() {
 
         <div className="flex items-center gap-2 px-3">
           <div className="h-1.5 w-1.5 rounded-full bg-[#ed6425]" />
-          <p className="text-[11px] text-white/30">v2.0.1 BETA · Academics for Companies</p>
+          <p className="text-[11px] text-white/30">v2.0.2 BETA · Academics for Companies</p>
         </div>
       </div>
     </aside>

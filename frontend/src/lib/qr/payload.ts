@@ -3,8 +3,7 @@ export type Kind =
   | "phone"
   | "email"
   | "ticketing"
-  | "feedback"
-  | "tickettailor";
+  | "feedback";
 
 export type PayloadFields = {
   url: string;
@@ -12,7 +11,6 @@ export type PayloadFields = {
   email: string;
   emailSubject: string;
   emailBody: string;
-  ticketTailorEventId: string;
   ticketEventId: string;
   feedbackFormId: string;
 };
@@ -52,13 +50,6 @@ export function normalizeEmail(raw: string): string | null {
   const value = String(raw || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return null;
   return value;
-}
-
-export function ticketTailorEventLink(event: {
-  url?: string | null;
-  checkout_url?: string | null;
-}): string | null {
-  return normalizeUrl(event.url || event.checkout_url || "");
 }
 
 function isHttpUrl(raw: string): boolean {
@@ -140,28 +131,6 @@ export function readPayload(kind: Kind, fields: PayloadFields): PayloadResult {
       empty: true,
       message: "Kies een open feedbackformulier.",
     };
-  }
-
-  if (kind === "tickettailor") {
-    const raw = fields.url.trim();
-    const url = normalizeUrl(raw);
-    if (url) {
-      return {
-        ok: true,
-        value: url,
-        hint: "Opent de TicketTailor-inschrijfpagina van dit event",
-      };
-    }
-    return fields.ticketTailorEventId
-      ? {
-          ok: false,
-          message: "Dit TicketTailor-event heeft geen geldige link.",
-        }
-      : {
-          ok: false,
-          empty: true,
-          message: "Kies een gepubliceerd TicketTailor-event.",
-        };
   }
 
   return { ok: false, empty: true, message: "Kies een type QR-code." };

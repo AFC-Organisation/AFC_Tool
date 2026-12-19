@@ -13,10 +13,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Save, User, Users, Ticket } from 'lucide-react';
+import { Plus, Trash2, Save, User, Users, Ticket, Globe, ImagePlus } from 'lucide-react';
 import type { Event, EventFormData, EventType, SprekerRol } from '../../../types/event';
 import { EventRollenManager } from './EventRollenManager';
 import { slugify } from '@/lib/ticketing';
+import { websiteBannerUrl } from '@/lib/websiteBanner';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -118,6 +119,37 @@ export function EventForm({
   const [eindeTijd, setEindeTijd] = useState(event?.einde_tijd ?? '');
   // ── Ticketing (alle overige instellingen staan op /ticketing) ──
   const [ticketEnabled, setTicketEnabled] = useState(Boolean(event?.ticket_enabled));
+  const [websiteVisible, setWebsiteVisible] = useState(Boolean(event?.website_visible));
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerRemoved, setBannerRemoved] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [bannerObjectUrl, setBannerObjectUrl] = useState<string | null>(null);
+  const bannerPreview = bannerObjectUrl
+    ?? (bannerRemoved ? null : websiteBannerUrl(event?.website_banner_path));
+
+  const chooseBanner = (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setBannerError('Gebruik een JPG, PNG of WebP.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setBannerError('De banner mag maximaal 8 MB zijn.');
+      return;
+    }
+    if (bannerObjectUrl) URL.revokeObjectURL(bannerObjectUrl);
+    setBannerError(null);
+    setBannerRemoved(false);
+    setBannerFile(file);
+    setBannerObjectUrl(URL.createObjectURL(file));
+  };
+
+  const clearBanner = () => {
+    if (bannerObjectUrl) URL.revokeObjectURL(bannerObjectUrl);
+    setBannerFile(null);
+    setBannerObjectUrl(null);
+    setBannerRemoved(true);
+    setBannerError(null);
+  };
 
   const [sprekers, setSprekers] = useState<SprekerForm[]>(
     event?.sprekers?.map((s) => ({
@@ -176,6 +208,9 @@ export function EventForm({
       start_tijd: startTijd || undefined,
       einde_tijd: eindeTijd || undefined,
       sprekers: sprekers.map((s, i) => ({ ...s, naam: s.naam.trim(), volgorde: i })),
+      website_visible: websiteVisible,
+      ...(bannerFile ? { website_banner_file: bannerFile } : {}),
+      ...(bannerRemoved && !bannerFile ? { website_banner_path: null } : {}),
       // Enkel ticket_enabled (+ initieel een slug als er nog geen is) meesturen;
       // alle overige ticketing-instellingen worden beheerd op de Ticketing-pagina.
       ...((ticketEnabled || event?.ticket_enabled !== undefined) && {
@@ -492,6 +527,66 @@ export function EventForm({
           />
         </Section>
       )}
+
+      <Section icon={<Globe className="w-3.5 h-3.5" />} title="Website">
+        <label className="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={websiteVisible}
+            onChange={(e) => setWebsiteVisible(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-[#ed6425]"
+          />
+          <span className="text-sm font-medium text-[#041c3a]">
+            Zichtbaar op de website
+          </span>
+        </label>
+        <p className="text-xs text-slate-500 -mt-2 ml-7">
+          Schakel in om dit event zichtbaar te maken op de website.
+        </p>
+
+        <div className="space-y-2 border-t border-slate-100 pt-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Banner</p>
+          {bannerPreview ? (
+            <img
+              src={bannerPreview}
+              alt=""
+              className="aspect-[2048/652] w-full rounded-lg object-cover bg-slate-100"
+            />
+          ) : (
+            <div className="flex aspect-[2048/652] w-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400">
+              <ImagePlus className="h-5 w-5" />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#041c3a] hover:bg-slate-50">
+              {bannerPreview ? 'Andere banner' : 'Banner uploaden'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) chooseBanner(file);
+                }}
+              />
+            </label>
+            {bannerPreview ? (
+              <button
+                type="button"
+                className="text-xs font-semibold text-slate-500 hover:text-red-600"
+                onClick={clearBanner}
+              >
+                Verwijderen
+              </button>
+            ) : null}
+          </div>
+          {bannerError ? <p className="text-[11px] text-red-500">{bannerError}</p> : null}
+          <p className="text-xs text-slate-500">
+            Deze foto komt op de memory wall. Een brede afbeelding (ongeveer 2000×650) werkt het best.
+          </p>
+        </div>
+      </Section>
 
       {/* ── Ticketing (enkel aan/uit — alle instellingen op /ticketing) ── */}
       <Section icon={<Ticket className="w-3.5 h-3.5" />} title="Ticketing">

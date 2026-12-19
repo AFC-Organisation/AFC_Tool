@@ -182,9 +182,6 @@ export default function EvenementenPage() {
             onAddManualRegistration={mutations.addManualRegistration}
             onAddManualFeedback={mutations.addManualFeedback}
             loading={mutations.loading}
-            onImportFromTicketTailorAPI={(eventId, ttEventId) =>
-              mutations.importFromTicketTailorAPI(eventId, ttEventId)
-            }
           />
         )}
 

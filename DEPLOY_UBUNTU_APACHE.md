@@ -5,12 +5,12 @@ Alternatief voor Vercel. De tool bestaat uit twee delen:
 | Deel | Op Vercel | Op je eigen server |
 |---|---|---|
 | Website (React, `frontend/dist`) | statische hosting | **Apache** serveert de bestanden |
-| `/api/mail`, `/api/tickettailor/events` | serverless functions | **Node-servertje** (`frontend/server/api-server.ts`), Apache stuurt `/api/` door |
+| `/api/mail` | serverless function | **Node-servertje** (`frontend/server/api-server.ts`), Apache stuurt `/api/` door |
 
 De database, de login en de opslag blijven bij **Supabase**. Daar verandert niets aan.
 
 ```
-Browser ──HTTPS──> Apache :443 ─┬─ /api/*  ──> Node 127.0.0.1:3001 ──> SMTP / Supabase / TicketTailor
+Browser ──HTTPS──> Apache :443 ─┬─ /api/*  ──> Node 127.0.0.1:3001 ──> Postal / Supabase
                                 └─ de rest ──> frontend/dist (index.html als fallback)
 ```
 
@@ -59,8 +59,7 @@ sudo chmod 600 .env
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | zoals nu (uit Supabase → Settings → API) |
 | `VITE_PUBLIC_SITE_URL` | `https://tool.afcgent.be` (voor de feedback- en ticketlinks in QR-codes) |
 | `PUBLIC_SITE_URL` | `https://tool.afcgent.be` (voor de ticketlinks in mails) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_REPLY_TO` | je mailserver |
-| `TICKET_TAILOR_API_KEY` | alleen nodig voor [OUD] TicketTailor |
+| `POSTAL_BASE_URL`, `POSTAL_API_KEY`, `POSTAL_FROM`, `POSTAL_REPLY_TO` | je Postal-server (HTTP API) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | mag leeg blijven, valt terug op de `VITE_`-varianten |
 | `API_PORT` | optioneel, standaard `3001` |
 
@@ -81,7 +80,7 @@ sudo -u afc npm run build:web      # = vite build → frontend/dist
 
 ```ini
 [Unit]
-Description=AFC Tool API (/api/mail, /api/tickettailor)
+Description=AFC Tool API (/api/mail)
 After=network-online.target
 Wants=network-online.target
 

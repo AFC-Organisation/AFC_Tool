@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { uploadWebsiteBanner } from '@/lib/websiteBanner';
 import type {
   Event,
   EventFormData,
@@ -125,7 +126,7 @@ export function useEventMutations() {
     setLoading(true);
     setError(null);
     try {
-      const { sprekers, domain_ids, ...eventData } = formData;
+      const { sprekers, domain_ids, website_banner_file, ...eventData } = formData;
 
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Niet ingelogd');
@@ -145,6 +146,7 @@ export function useEventMutations() {
         ...(eventData.deuren_open && { deuren_open: eventData.deuren_open }),
         ...(eventData.start_tijd && { start_tijd: eventData.start_tijd }),
         ...(eventData.einde_tijd && { einde_tijd: eventData.einde_tijd }),
+        ...(eventData.website_visible !== undefined && { website_visible: eventData.website_visible }),
         // Ticketing-velden enkel meesturen als het formulier ze invult
         // (zo blijft aanmaken werken op een DB zonder ticketing-migratie).
         ...(eventData.ticket_enabled !== undefined && {
@@ -166,6 +168,11 @@ export function useEventMutations() {
         .single();
 
       if (eventError) throw eventError;
+
+      if (website_banner_file) {
+        const path = await uploadWebsiteBanner(event.id, website_banner_file);
+        await supabase.from('events').update({ website_banner_path: path }).eq('id', event.id);
+      }
 
       await supabase.from('event_rollen').insert({
         event_id: event.id,
@@ -204,11 +211,20 @@ export function useEventMutations() {
     setLoading(true);
     setError(null);
     try {
-      const { sprekers, domain_ids, ...eventData } = formData;
+      const { sprekers, domain_ids, website_banner_file, ...eventData } = formData;
+
+      let bannerPath = eventData.website_banner_path;
+      if (website_banner_file) {
+        bannerPath = await uploadWebsiteBanner(eventId, website_banner_file);
+      }
 
       const { error: eventError } = await supabase
         .from('events')
-        .update({ ...eventData, updated_at: new Date().toISOString() })
+        .update({
+          ...eventData,
+          ...(website_banner_file ? { website_banner_path: bannerPath } : {}),
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', eventId);
 
       if (eventError) throw eventError;
@@ -465,58 +481,6 @@ export function useEventMutations() {
     }
   };
 
-  const importFromTicketTailorAPI = async (
-    eventId: string,
-    ticketTailorEventId: string
-  ): Promise<boolean> => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data, error: fnError } = await supabase.functions.invoke('tickettailor-proxy', {
-        body: { eventId: ticketTailorEventId },
-      });
-
-      if (fnError) throw fnError;
-
-      const allTickets = data.data;
-
-      const rows = allTickets.map((t: any) => {
-        const questions = t.custom_questions || [];
-        const getAnswer = (q: string) =>
-          questions.find((a: any) =>
-            a.question?.toLowerCase().includes(q.toLowerCase())
-          )?.answer || null;
-
-        return {
-          event_id: eventId,
-          bron: 'ticket_tailor',
-          ticket_code: t.barcode || null,
-          naam: t.full_name || null,
-          email: t.email || null,
-          checked_in: t.checked_in === 'true',
-          faculteit: getAnswer('faculteit') || null,
-          hoe_gevonden: getAnswer('gevonden') || getAnswer('via') || null,
-          studiejaar: getAnswer('studiejaar') || null,
-          ingediend_op: t.created_at
-            ? new Date(t.created_at * 1000).toISOString()
-            : null,
-        };
-      });
-
-      const { error } = await supabase
-        .from('registrations')
-        .upsert(rows, { onConflict: 'event_id,ticket_code', ignoreDuplicates: false });
-
-      if (error) throw error;
-      return true;
-    } catch (err: any) {
-      setError(err.message);
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return {
     loading,
     error,
@@ -531,6 +495,5 @@ export function useEventMutations() {
     importFeedback,
     addManualRegistration,
     addManualFeedback,
-    importFromTicketTailorAPI,
   };
 }

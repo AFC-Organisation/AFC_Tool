@@ -90,6 +90,10 @@ export interface Event {
   type: EventType;
   status: EventStatus;
   is_published: boolean;
+  /** Zichtbaar op de afcgent.be memory wall (embed-pagina's). */
+  website_visible?: boolean;
+  /** Banner op de memory wall (publiek pad in ticket-images). */
+  website_banner_path?: string | null;
   titel: string;
   beschrijving_website?: string;
   beschrijving_sociaal?: string;
@@ -165,6 +169,10 @@ export interface EventFormData {
   einde_tijd?: string;
   sprekers?: Omit<Spreker, 'id' | 'event_id' | 'created_at'>[];
   domain_ids?: string[];
+  website_visible?: boolean;
+  website_banner_path?: string | null;
+  /** Alleen client-side: wordt geüpload bij opslaan, niet als kolom weggeschreven. */
+  website_banner_file?: File | null;
   ticket_enabled?: boolean;
   ticket_slug?: string | null;
   ticket_intro?: string | null;

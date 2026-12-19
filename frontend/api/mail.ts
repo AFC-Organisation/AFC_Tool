@@ -1,14 +1,13 @@
 /**
- * POST /api/mail — bulkmail via SMTP naar ingeschrevenen / wachtlijst van een event.
+ * POST /api/mail — bulkmail via de Postal HTTP API naar ingeschrevenen / wachtlijst.
  *
- * Self-contained (geen imports buiten node_modules) zodat Vercel dit als losse
- * serverless function kan bundelen. Lokaal gebruikt vite.config.ts dezelfde
+ * Self-contained (geen extra imports) zodat Vercel dit als losse serverless
+ * function kan bundelen. Lokaal gebruikt vite.config.ts dezelfde
  * `handleMailRequest` als middleware, dus `npm run dev` werkt ook.
  *
  * Supabase wordt via REST aangesproken met het token van de ingelogde gebruiker,
  * zodat RLS gewoon van toepassing blijft (geen service-role key nodig).
  */
-import nodemailer from 'nodemailer';
 
 export type MailEnv = Record<string, string | undefined>;
 
@@ -221,22 +220,63 @@ async function fetchEvent(env: MailEnv, token: string, eventId: string) {
   return rows[0] ?? null;
 }
 
-// ─── SMTP ─────────────────────────────────────────────────────────────────────
+// ─── Postal HTTP API ─────────────────────────────────────────────────────────
 
-function smtpConfigured(env: MailEnv) {
-  return Boolean(env.SMTP_HOST && env.SMTP_FROM);
+type PostalSendResult = { ok: true } | { ok: false; error: string };
+
+function postalConfig(env: MailEnv) {
+  const base = env.POSTAL_BASE_URL?.trim().replace(/\/+$/, '');
+  const apiKey = env.POSTAL_API_KEY?.trim();
+  const from = env.POSTAL_FROM?.trim();
+  if (!base || !apiKey || !from) return null;
+  return { base, apiKey, from, replyTo: env.POSTAL_REPLY_TO?.trim() || undefined };
 }
 
-function createTransport(env: MailEnv) {
-  const port = Number(env.SMTP_PORT || 587);
-  return nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port,
-    secure: env.SMTP_SECURE ? env.SMTP_SECURE === 'true' : port === 465,
-    pool: true,
-    maxConnections: 3,
-    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
-  });
+/** Eén bericht, één ontvanger — personalisatie verschilt per persoon. */
+async function sendViaPostal(
+  config: NonNullable<ReturnType<typeof postalConfig>>,
+  message: { to: string; subject: string; html: string; text: string },
+): Promise<PostalSendResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${config.base}/api/v1/send/message`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Server-API-Key': config.apiKey,
+      },
+      body: JSON.stringify({
+        to: [message.to],
+        from: config.from,
+        reply_to: config.replyTo,
+        subject: message.subject,
+        html_body: message.html,
+        plain_body: message.text,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === 'TimeoutError';
+    return {
+      ok: false,
+      error: timedOut ? 'Postal reageerde niet binnen 20 seconden.' : 'Postal is niet bereikbaar.',
+    };
+  }
+
+  const payload = (await res.json().catch(() => null)) as {
+    status?: string;
+    data?: { code?: string; message?: string };
+  } | null;
+
+  if (!res.ok || payload?.status !== 'success') {
+    const detail = payload?.data?.message || payload?.data?.code;
+    return {
+      ok: false,
+      error: detail ? `Postal: ${detail}` : `Postal antwoordde met HTTP ${res.status}.`,
+    };
+  }
+  return { ok: true };
 }
 
 // ─── Handler ──────────────────────────────────────────────────────────────────
@@ -252,12 +292,13 @@ export async function handleMailRequest(
     : '';
   if (!token) return { status: 401, body: { error: 'Niet ingelogd.' } };
 
-  if (!smtpConfigured(env)) {
+  const postal = postalConfig(env);
+  if (!postal) {
     return {
       status: 503,
       body: {
         error:
-          'SMTP niet geconfigureerd. Zet minstens SMTP_HOST en SMTP_FROM in .env (lokaal) of in Vercel.',
+          'Postal niet geconfigureerd. Zet POSTAL_BASE_URL, POSTAL_API_KEY en POSTAL_FROM in .env (lokaal) of in Vercel.',
       },
     };
   }
@@ -351,42 +392,30 @@ export async function handleMailRequest(
       return { status: 400, body: { error: 'Geen geldige ontvangers gevonden.' } };
     }
 
-    const transporter = createTransport(env);
     const failures: { email: string; error: string }[] = [];
     let sent = 0;
 
-    try {
-      for (const r of valid) {
-        const vars: Record<string, string> = {
-          ...eventVars,
-          voornaam: firstName(r) || 'deelnemer',
-          naam: fullName(r) || 'deelnemer',
-          email: r.email!.trim(),
-          ticket_link:
-            r.ticket_token && event?.ticket_slug && siteUrl
-              ? `${siteUrl}/ticket/${event.ticket_slug}/${encodeURIComponent(r.ticket_token)}`
-              : '',
-        };
-        const html = wrapTemplate(personalize(contentHtml, vars), eventVars.event);
-        try {
-          await transporter.sendMail({
-            from: env.SMTP_FROM,
-            replyTo: env.SMTP_REPLY_TO || undefined,
-            to: r.email!.trim(),
-            subject: (body.mode === 'test' ? '[TEST] ' : '') + htmlToText(personalize(escapeHtml(subject), vars)),
-            html,
-            text: htmlToText(personalize(contentHtml, vars)),
-          });
-          sent += 1;
-        } catch (err) {
-          failures.push({
-            email: r.email!,
-            error: err instanceof Error ? err.message : 'Onbekende fout',
-          });
-        }
-      }
-    } finally {
-      transporter.close();
+    for (const r of valid) {
+      const vars: Record<string, string> = {
+        ...eventVars,
+        voornaam: firstName(r) || 'deelnemer',
+        naam: fullName(r) || 'deelnemer',
+        email: r.email!.trim(),
+        ticket_link:
+          r.ticket_token && event?.ticket_slug && siteUrl
+            ? `${siteUrl}/ticket/${event.ticket_slug}/${encodeURIComponent(r.ticket_token)}`
+            : '',
+      };
+      const result = await sendViaPostal(postal, {
+        to: r.email!.trim(),
+        subject:
+          (body.mode === 'test' ? '[TEST] ' : '') +
+          htmlToText(personalize(escapeHtml(subject), vars)),
+        html: wrapTemplate(personalize(contentHtml, vars), eventVars.event),
+        text: htmlToText(personalize(contentHtml, vars)),
+      });
+      if (result.ok) sent += 1;
+      else failures.push({ email: r.email!, error: result.error });
     }
 
     return {

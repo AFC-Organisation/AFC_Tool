@@ -1,7 +1,7 @@
 /**
  * Zelf-gehoste variant van de Vercel-functies onder /api (bv. achter Apache).
  *
- * Draait dezelfde handlers als Vercel: api/mail.ts en api/tickettailor/events.ts.
+ * Draait dezelfde handler als Vercel: api/mail.ts.
  * Vereist Node 22.18+ (TypeScript wordt rechtstreeks uitgevoerd, geen build nodig).
  *
  *   node --env-file=.env server/api-server.ts
@@ -11,7 +11,6 @@
  */
 import http from 'node:http';
 import mailHandler from '../api/mail.ts';
-import ticketTailorEventsHandler from '../api/tickettailor/events.ts';
 
 type Handler = (
   req: { method?: string; headers: http.IncomingHttpHeaders; body?: unknown },
@@ -20,7 +19,6 @@ type Handler = (
 
 const ROUTES: Record<string, Handler> = {
   '/api/mail': mailHandler as Handler,
-  '/api/tickettailor/events': ticketTailorEventsHandler as Handler,
 };
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // mailtekst + max. 50 ontvanger-id's past ruim

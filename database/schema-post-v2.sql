@@ -45,6 +45,8 @@ CREATE TABLE public.events (
   type USER-DEFINED NOT NULL DEFAULT 'event'::event_type,
   status USER-DEFINED NOT NULL DEFAULT 'concept'::event_status,
   is_published boolean NOT NULL DEFAULT false,
+  website_visible boolean NOT NULL DEFAULT false,
+  website_banner_path text,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT events_pkey PRIMARY KEY (id),

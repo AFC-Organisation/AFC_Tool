@@ -41,6 +41,11 @@ export function EventCard({ event, onOpen, onAdvanceStatus, onRevertStatus }: Ev
             <div className="flex items-center gap-2 flex-wrap">
               <EventTypeBadge type={event.type} showIcon />
               <EventStatusBadge status={event.status} size="sm" />
+              {event.website_visible ? (
+                <span className="rounded-full bg-[#ed6425]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#c9561f]">
+                  Website
+                </span>
+              ) : null}
             </div>
           </div>
 
