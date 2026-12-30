@@ -1,0 +1,931 @@
+% =============================================================================
+%  AFC Tool — Technische white paper (v2.0.4)
+%  Compileren:  latexmk -pdf whitepaper.tex   (of 2x pdflatex)
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[dutch]{babel}
+\usepackage{lmodern}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.multipart,calc}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+
+% ── Huisstijl ────────────────────────────────────────────────────────────────
+\definecolor{afcnavy}{HTML}{041C3A}
+\definecolor{afcorange}{HTML}{ED6425}
+\definecolor{afcpaper}{HTML}{F0F2F5}
+\definecolor{codegray}{HTML}{5B6573}
+
+\hypersetup{colorlinks=true,linkcolor=afcnavy,urlcolor=afcorange,citecolor=afcnavy}
+
+\titleformat{\section}{\Large\bfseries\color{afcnavy}}{\thesection}{0.8em}{}[{\color{afcorange}\titlerule[1.2pt]}]
+\titleformat{\subsection}{\large\bfseries\color{afcnavy}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{afcnavy}}{\thesubsubsection}{0.6em}{}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlist{itemsep=0.15em,topsep=0.3em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{codegray}AFC Tool --- Technische white paper}
+\fancyhead[R]{\small\color{codegray}v2.0.4}
+\fancyfoot[C]{\small\color{codegray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstdefinestyle{afc}{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{afcnavy}\bfseries,
+  commentstyle=\color{codegray}\itshape,
+  stringstyle=\color{afcorange!85!black},
+  backgroundcolor=\color{afcpaper},
+  frame=single, rulecolor=\color{afcpaper},
+  framesep=4pt, xleftmargin=6pt, xrightmargin=6pt,
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=2,
+}
+\lstdefinelanguage{TypeScript}{
+  morekeywords={const,let,async,await,function,return,if,else,export,import,from,type,interface,new,throw,while,for,of,true,false,null},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]', morestring=[b]", morestring=[b]`,
+}
+\lstset{style=afc}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{\color{afcnavy}#1}}
+\emergencystretch=3em
+\sloppy
+
+\newenvironment{aandacht}{%
+  \par\smallskip\noindent\begin{tikzpicture}\node[fill=afcorange!8,draw=afcorange,line width=0.6pt,rounded corners=3pt,inner sep=7pt,text width=\dimexpr\linewidth-15pt\relax]\bgroup\small
+}{%
+  \egroup;\end{tikzpicture}\par\smallskip
+}
+
+% =============================================================================
+\begin{document}
+
+% ── Titelpagina ──────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[afcnavy] (current page.north west) rectangle ([yshift=-9.5cm]current page.north east);
+    \fill[afcorange] ([yshift=-9.5cm]current page.north west) rectangle ([yshift=-9.8cm]current page.north east);
+  \end{tikzpicture}
+  \vspace*{1.2cm}
+  {\color{white}
+    {\small\bfseries\color{afcorange} WHITE PAPER\\[0.8cm]
+    {\fontsize{34}{40}\selectfont\bfseries AFC Tool}\\[0.35cm]
+    {\Large Architectuur, datamodel en werking van de\\[0.15cm] AFC Tool}\par
+  }
+  \vspace{5.2cm}
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\color{afcnavy}}l X@{}}
+    Versie        & v2.0.4 (v2.0.3 + beveiligingsupdate) \\
+    Datum         & december 2026 \\
+    Doelpubliek   & Ontwikkelaars, beheerders en IT-verantwoordelijken \\
+    Organisatie   & Academics for Companies --- afdeling Gent \\
+  \end{tabularx}
+
+  \vfill
+  {\small\color{codegray}
+  Dit document beschrijft de technische opbouw van de AFC Tool zoals ze in de repository
+  staat op versie 2.0.4: de webstack, het datamodel in Supabase/PostgreSQL, authenticatie en
+  publieke toegang, de eigen ticketing met wachtlijst en check-in, de mailing via Postal, de
+  feedbackformulieren, de website-embed, de analyse-engine en de QR-generator. Het sluit af
+  met de deploymentopties, aandachtspunten en een roadmap. Alles in dit document is onder voorbehoud, en kan wijzigen.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Samenvatting}
+
+De \textbf{AFC Tool} is het platform waarmee het team van AFC Gent evenementen, workshops en
+projecten plant, opvolgt en analyseert. Versie~2 breidt de interne beheertool uit met een
+\textbf{publiek gedeelte}: studenten schrijven zich rechtstreeks in via de tool, krijgen een
+QR-ticket, kunnen zich uitschrijven en vullen achteraf een feedbackformulier in. Het team stuurt
+vanuit de tool gepersonaliseerde mails en scant tickets aan de deur. TicketTailor en Tally zijn
+daarmee niet meer nodig voor nieuwe events; hun historische data blijft beschikbaar.
+
+Technisch is het één \textbf{single-page application} (React~19 + TypeScript, gebouwd met Vite)
+die rechtstreeks praat met een \textbf{Supabase}-backend (PostgreSQL, PostgREST, Auth en Storage).
+Het team meldt zich aan met een \textbf{Microsoft-account}; publieke bezoekers hebben geen account en
+spreken de database enkel aan via strikt afgebakende \textbf{PostgreSQL-functies}. De enige eigen
+servercode is één endpoint, \code{/api/mail}, dat mails verstuurt via een \textbf{Postal}-mailserver.
+
+\begin{center}
+\begin{tabularx}{0.94\linewidth}{@{}>{\bfseries}l X@{}}
+\toprule
+Kenmerk & Waarde \\
+\midrule
+Type applicatie   & SPA (client-side rendering), Nederlandstalige UI, intern + publiek deel \\
+Frontend          & React 19, TypeScript 6, Vite 8, Tailwind CSS 4, shadcn/ui (Radix), TipTap 3 \\
+Backend / data    & Supabase: PostgreSQL, PostgREST, Auth, Storage, RLS, RPC-functies \\
+Serverlogica      & Eén endpoint \code{POST /api/mail} (Vercel-functie of Node-proces) \\
+Hosting           & Vercel, of zelf gehost op Ubuntu 24.04 + Apache2 \\
+Externe diensten  & Microsoft Entra ID (login), Postal (e-mail), afcgent.be (embed) \\
+Omvang            & $\pm$\,27\,600 regels TypeScript/TSX, 28 routes, 17 databasetabellen \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Wat is er nieuw in v2}
+\begin{itemize}
+  \item \textbf{AFC Ticketing:} publieke eventpagina's, inschrijven met optionele CV-upload,
+        capaciteit en wachtlijst, QR-ticket, uitschrijven, check-in met camerascanner.
+  \item \textbf{Mailing:} rich-text editor met variabelen, verzending per ontvanger via Postal, verzendlog.
+  \item \textbf{Feedbackformulieren:} zelf formulieren samenstellen, publieke korte link \code{/f/:slug}, resultaten in de tool.
+  \item \textbf{Website-embed:} \code{/embed/events}, \code{/embed/workshops}, \code{/embed/projects} voor afcgent.be.
+  \item \textbf{TicketTailor-API verwijderd:} historische TicketTailor-data zit als momentopname in de code.
+  \item \textbf{Debugpagina} om verbindingen (database, Postal, storage, embeds) te testen.
+  \item \textbf{Self-hosting:} handleiding en API-server voor Ubuntu + Apache als alternatief voor Vercel.
+\end{itemize}
+
+% =============================================================================
+\section{Architectuuroverzicht}
+
+Figuur~\ref{fig:arch} toont de componenten en hun communicatie. Het ontwerp is
+``backend-light'': de browser voert de bedrijfslogica uit en spreekt de database rechtstreeks aan
+via de Supabase-client. Beveiliging rust daardoor op \emph{Row Level Security} (RLS) en op
+\code{SECURITY DEFINER}-functies in PostgreSQL, niet op een eigen API-laag.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=afcnavy,fill=white,rounded corners=3pt,line width=0.8pt,align=center,minimum height=1.1cm,text width=3.4cm},
+  ext/.style={box,draw=codegray,fill=afcpaper,text width=2.9cm},
+  arr/.style={-{Stealth[length=2.2mm]},line width=0.7pt,afcnavy},
+  lbl/.style={font=\scriptsize,fill=white,inner sep=1.5pt,align=center},
+]
+  % Kolom 1: externe partijen
+  \node[ext] (ms) at (0,0) {\textbf{Microsoft Entra ID}\\ \scriptsize OAuth 2.0 / OIDC};
+  \node[ext] (site) at (0,-3.2) {\textbf{afcgent.be}\\ \scriptsize iframe \code{/embed/*}};
+  % Kolom 2: browsers
+  \node[box,fill=afcnavy,text=white] (admin) at (4.6,0) {\textbf{Team (browser)}\\ \scriptsize beheer · Microsoft-login};
+  \node[box,fill=afcorange,draw=afcorange,text=white] (pub) at (4.6,-3.2) {\textbf{Publiek (browser)}\\ \scriptsize inschrijven · tickets};
+  % Kolom 3: hosting
+  \node[box] (static) at (9.6,1.0) {\textbf{Webserver}\\ \scriptsize Vercel CDN of Apache};
+  \node[box] (fn) at (9.6,-1.4) {\textbf{/api/mail}\\ \scriptsize Vercel-functie of Node};
+  \node[ext] (postal) at (13.4,-1.4) {\textbf{Postal}\\ \scriptsize HTTP API};
+  % Onder: Supabase
+  \node[box,text width=7.6cm,minimum height=1.4cm] (sb) at (8.0,-6.0)
+    {\textbf{Supabase}\\ \scriptsize PostgREST · Auth · Storage (\code{ticket-cvs}, \code{ticket-images})\\
+     \scriptsize PostgreSQL + RLS · RPC-functies (\code{SECURITY DEFINER})};
+
+  \begin{scope}[on background layer]
+    \node[draw=afcorange,dashed,rounded corners=5pt,fit=(static)(fn),inner sep=6pt,
+          label={[font=\scriptsize\bfseries,text=afcorange]above:Hosting}] {};
+  \end{scope}
+
+  \draw[arr,<->] (ms.east) -- node[lbl]{login} (admin.west);
+  \draw[arr] (site.east) -- node[lbl]{iframe} (pub.west);
+  \draw[arr] (static.west) -- node[lbl]{HTML/JS} ([yshift=0.3cm]admin.east);
+  \draw[arr] (static.south west) -- node[lbl,pos=0.22]{HTML/JS} (pub.north east);
+  \draw[arr] ([yshift=-0.3cm]admin.east) -- node[lbl,pos=0.78]{POST + JWT} (fn.west);
+  \draw[arr] (fn.east) -- node[lbl]{API-key} (postal.west);
+  \draw[arr] (fn.south) -- node[lbl]{REST met\\gebruikers-JWT} (fn.south |- sb.north);
+  \draw[arr,<->] (pub.south) -- node[lbl]{REST/RPC\\anon key} (pub.south |- sb.north);
+  \draw[arr,<->] (admin.south west) .. controls ++(-0.6,-1.8) and ++(-1.4,0.0) .. node[lbl,pos=0.55]{REST + JWT} (sb.west);
+\end{tikzpicture}
+\caption{Componenten en datastromen van de AFC Tool v2.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Belangrijkste ontwerpkeuzes}
+\begin{itemize}
+  \item \textbf{Geen eigen backend voor CRUD.} Alle lees- en schrijfoperaties gaan via
+        \code{supabase-js} naar PostgREST. Dat houdt de codebase klein en de hosting goedkoop.
+  \item \textbf{Publieke acties via RPC.} Anonieme bezoekers krijgen geen directe schrijf- of
+        leesrechten op \code{registrations} of de feedbacktabellen. Inschrijven, ticket opvragen,
+        annuleren en feedback indienen lopen via \code{SECURITY DEFINER}-functies die zelf valideren.
+  \item \textbf{Mailserver-logica server-side.} De Postal-API-sleutel bestaat enkel op de server.
+        De mailfunctie leest ontvangers uit Supabase \emph{met het token van de ingelogde gebruiker},
+        zodat RLS ook daar geldt en er geen \emph{service role key} nodig is.
+  \item \textbf{Eén code, twee hostingvormen.} \file{api/mail.ts} wordt hergebruikt door de
+        Vercel-functie, de Vite-dev-middleware en de zelf-gehoste Node-server.
+  \item \textbf{Analyse in de client.} Statistieken worden in de browser berekend uit de ruwe
+        registraties (§\ref{sec:analytics}).
+  \item \textbf{Soft delete.} Events, academiejaren en feedbackformulieren krijgen een
+        \code{deleted\_at} in plaats van fysiek verwijderd te worden.
+\end{itemize}
+
+% =============================================================================
+\section{Technologiestack}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Laag} & \textbf{Technologie} & \textbf{Rol in de tool} \\
+\midrule
+Taal            & TypeScript 6                       & Frontend, API en server \\
+UI-framework    & React 19                           & Componenten, hooks, \code{StrictMode} \\
+Build/devserver & Vite 8                             & HMR, bundling, middleware voor \code{/api/mail} \\
+Routing         & React Router 7                     & 28 client-side routes, route guard \\
+Styling         & Tailwind CSS 4                     & Utility-first CSS in de AFC-huisstijl \\
+Componenten     & shadcn/ui op Radix UI, lucide-react & Dialogs, sheets, tabs, selects, iconen \\
+Rich text       & TipTap 3 (ProseMirror)             & Editor voor mails en eventbeschrijvingen \\
+Grafieken       & Recharts 3                         & Visualisaties op de analysepagina \\
+QR maken        & qr-code-styling, qrcode, jsPDF     & Huisstijl-QR's, tickets, export \\
+QR lezen        & jsQR, @yudiel/react-qr-scanner     & Zelfverificatie, camerascanner bij check-in \\
+Overig          & date-fns, Sonner                   & Datums, toasts \\
+Backend         & Supabase (\code{supabase-js} 2)    & Database, auth, storage, RPC \\
+Database        & PostgreSQL (beheerd)               & Relationeel model, enums, JSONB, RLS \\
+E-mail          & Postal                             & Bulkmail en testmails \\
+Hosting         & Vercel of Apache2 + Node 24        & Statische build + \code{/api/mail} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Projectstructuur}
+\begin{lstlisting}[language={}]
+AFC_Tool/
+|-- database/                    Schema voor/na v2 + migratiescripts (SQL)
+|-- DEPLOY_UBUNTU_APACHE.md      Self-hosting-handleiding
+|-- RELEASE_NOTES.md
+`-- frontend/
+    |-- api/mail.ts              POST /api/mail  (Vercel-functie, ook lokaal hergebruikt)
+    |-- server/api-server.ts     Node-server voor /api bij self-hosting
+    |-- vite.config.ts           Vite + dev-middleware voor /api/mail
+    |-- vercel.json              SPA-rewrite, beveiligingsheaders, functie-timeout
+    `-- src/
+        |-- main.tsx             Router (publieke + beveiligde routes)
+        |-- pages/               Beheerschermen;  pages/public/ voor bezoekers
+        |-- components/          Per domein: events, ticketing, mailing, feedback, ...
+        |-- hooks/               Data-toegang: useEvents, useTicketing, useFeedbackForms, ...
+        |-- lib/                 supabase, mail, ticketing, feedback, richText, phone, qr/*
+        |-- data/                ticketTailorSnapshot.json (historische data)
+        `-- types/               Domeintypes
+\end{lstlisting}
+
+Het patroon is consequent: \textbf{pagina's} componeren \textbf{componenten}; data-toegang zit in
+\textbf{custom hooks} die \code{\{data, loading, error, refetch\}} teruggeven; pure logica zit in
+\file{src/lib}. Er is geen globale state-library; na mutaties ververst een hook zichzelf met
+\code{refetch()}.
+
+% =============================================================================
+\section{Authenticatie en toegang}
+
+\subsection{Twee soorten gebruikers}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Rol} & \textbf{Postgres-rol} & \textbf{Toegang} \\
+\midrule
+Teamlid     & \code{authenticated} & Alle beheerschermen, op voorwaarde dat \code{is\_afc\_member()} klopt: Microsoft-login met @afcgent.be \\
+Bezoeker    & \code{anon}          & Publieke pagina's; enkel publieke kolommen van events met ticketing; verder enkel RPC's \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Microsoft-login via Supabase Auth}
+Teamleden melden zich aan via de \emph{Azure}-provider van Supabase Auth (OAuth~2.0 / OIDC
+tegen Microsoft Entra ID):
+
+\begin{lstlisting}[language=TypeScript]
+await supabase.auth.signInWithOAuth({
+  provider: 'azure',
+  options: { scopes: 'email profile openid',
+             redirectTo: `${window.location.origin}/dashboard` },
+})
+\end{lstlisting}
+
+Na de login geeft Supabase een JWT-access token en een refresh token uit; \code{supabase-js} bewaart
+ze in \code{localStorage} en vernieuwt ze automatisch. Een \code{AuthProvider} houdt \code{user} en
+\code{session} bij in een React-context. Alle beheerroutes hangen onder één \code{<ProtectedRoute/>}
+die naar \code{/login} stuurt als er geen sessie is. Dat is UX-bescherming; de echte afscherming
+gebeurt in PostgreSQL.
+
+\begin{aandacht}
+\textbf{Aandachtspunt.} De policies zijn van het type ``\emph{authenticated} heeft volledige toegang''.
+Wie zich kan aanmelden, kan alles lezen en wijzigen, ook CV's en persoonsgegevens. De Azure-app
+in Entra ID moet daarom \textbf{single-tenant} zijn (enkel AFC-accounts), of Supabase moet nieuwe
+aanmeldingen beperken. Zie §\ref{sec:aanbevelingen}.
+\end{aandacht}
+
+% =============================================================================
+\section{Datamodel}
+\label{sec:datamodel}
+
+De data zit in het \code{public}-schema van een Supabase-PostgreSQL-database. Sleutels zijn
+\code{uuid} (\code{gen\_random\_uuid()}), tijdstempels \code{timestamptz}. Het volledige schema
+staat in \file{database/schema-post-v2.sql}; de overgang van v1 naar v2 in
+\file{database/schema-migration-to-v2.sql} (idempotent, met back-up van de vorige policies en
+functies in \code{\_afc\_migration\_backup}).
+
+\subsection{Entiteiten en relaties}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  ent/.style={draw=afcnavy,line width=0.7pt,rectangle split,rectangle split parts=2,
+              rectangle split part fill={afcnavy,white},align=left,text width=3.3cm,
+              inner sep=3pt,rounded corners=2pt},
+  new/.style={ent,draw=afcorange,rectangle split part fill={afcorange,white}},
+  rel/.style={line width=0.6pt,afcnavy,-{Stealth[length=1.8mm]}},
+]
+\node[ent,text width=3.9cm] (ev) at (0,0) {\textcolor{white}{\textbf{events}}
+  \nodepart{two} academic\_year\_id, type, status\\ titel, beschrijvingen\\ event\_datum, locatie, tijden\\
+  max\_deelnemers, created\_by, deleted\_at\\[2pt]
+  \textcolor{afcorange}{\textbf{ticketing:}} ticket\_enabled,\\ ticket\_slug, ticket\_is\_open,\\
+  registration\_opens/closes\_at,\\ cv\_required, waitlist\_enabled,\\ ticket\_intro/description,\\ ticket\_image\_path\\[2pt]
+  \textcolor{afcorange}{\textbf{website:}} website\_visible,\\ website\_banner\_path};
+\node[ent] (ay) at (-5.6,3.0) {\textcolor{white}{\textbf{academic\_years}}
+  \nodepart{two} naam (uniek), start/eind\_datum\\ is\_huidig, deleted\_at};
+\node[ent] (evdom) at (-5.6,0.9) {\textcolor{white}{\textbf{event\_domains}}
+  \nodepart{two} PK (event\_id, domain\_id)};
+\node[ent] (dom) at (-5.6,-0.6) {\textcolor{white}{\textbf{domains}}
+  \nodepart{two} naam (uniek)};
+\node[ent] (spk) at (-5.6,-2.4) {\textcolor{white}{\textbf{event\_sprekers}}
+  \nodepart{two} rol, naam, email, telefoon\\ omschrijving, volgorde};
+\node[ent] (todo) at (-5.6,-4.2) {\textcolor{white}{\textbf{event\_todos}}
+  \nodepart{two} tekst, voltooid, volgorde};
+
+\node[ent,text width=4.2cm] (reg) at (5.9,2.6) {\textcolor{white}{\textbf{registrations}}
+  \nodepart{two} event\_id, bron\\ email, naam, voornaam, achternaam\\ faculteit, studiejaar, study\_program\\
+  hoe\_gevonden, ticket\_code, checked\_in\\[2pt]
+  \textcolor{afcorange}{\textbf{v2:}} ticket\_token, phone,\\ food\_preference, extra\_info,\\ cv\_path, cv\_original\_name,\\
+  is\_waitlisted, cancelled\_at,\\ checked\_in\_at};
+\node[ent,text width=4.2cm] (fb) at (5.9,-1.4) {\textcolor{white}{\textbf{feedback} (v1, CSV)}
+  \nodepart{two} event\_id, email, schaal\_1..3\\ open vragen};
+\node[new,text width=4.2cm] (mail) at (5.9,-3.1) {\textcolor{white}{\textbf{mail\_log}}
+  \nodepart{two} event\_id, audience, sources\\ subject, html, sent/failed\_count\\ sent\_by, sent\_by\_email};
+
+\node[ent] (rol) at (-1.9,-5.6) {\textcolor{white}{\textbf{event\_rollen}}
+  \nodepart{two} naam, start/eind\_uur\\ plaatsen, is\_default};
+\node[ent] (rolu) at (-1.9,-7.4) {\textcolor{white}{\textbf{event\_rol\_users}}
+  \nodepart{two} PK (event\_rol\_id, user\_id)};
+\node[new] (ff) at (2.2,-5.6) {\textcolor{white}{\textbf{feedback\_forms}}
+  \nodepart{two} slug (uniek), titel, event\_id?\\ fields (JSONB), is\_active\\ closes\_at, bedankt\_tekst};
+\node[new] (fr) at (2.2,-7.4) {\textcolor{white}{\textbf{feedback\_responses}}
+  \nodepart{two} form\_id, answers (JSONB)};
+
+\draw[rel] (ev) -- (ay);
+\draw[rel] (evdom) -- (ev);
+\draw[rel] (evdom) -- (dom);
+\draw[rel] (spk) -- (ev);
+\draw[rel] (todo) -- (ev);
+\draw[rel] (reg) -- (ev);
+\draw[rel] (fb) -- (ev);
+\draw[rel] (mail) -- (ev);
+\draw[rel] (rol) -- (ev);
+\draw[rel] (rolu) -- (rol);
+\draw[rel,dashed] (ff) -- (ev);
+\draw[rel] (fr) -- (ff);
+\end{tikzpicture}
+\caption{Vereenvoudigd entiteit-relatiediagram (pijl = foreign key, oranje = nieuw in v2,
+stippellijn = optioneel).}
+\label{fig:erd}
+\end{figure}
+
+\subsection{Tabellen}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X@{}}
+\toprule
+\normalfont\textbf{Tabel} & \textbf{Doel} \\
+\midrule
+academic\_years    & Academiejaren; precies één heeft \code{is\_huidig = true}. Soft delete. \\
+events             & Kernentiteit met praktische info, status, ticketing- en website-instellingen. Soft delete. \\
+event\_domains     & Koppeltabel events $\leftrightarrow$ \code{domains} (thema's). \\
+event\_sprekers    & Sprekers, moderatoren en panelleden per event. \\
+registrations      & Eén rij per inschrijving: AFC Ticketing, Tally, TicketTailor of manueel. \\
+feedback           & Feedback uit v1 (CSV-import van Tally); drie schalen en open vragen. \\
+feedback\_forms    & Zelfgebouwde formulieren; de vragen zitten als JSON-array in \code{fields}. \\
+feedback\_responses & Antwoorden als JSON-object \code{\{veld-id: antwoord\}}. \\
+mail\_log          & Historiek van verzonden mails per event en doelgroep. \\
+event\_todos       & Handmatige to-do's per event. \\
+event\_rollen      & Vrijwilligersrollen per event, met tijdslot en aantal plaatsen. \\
+event\_rol\_users  & Welke teamleden zich voor welke rol inschreven. \\
+event\_materiaal   & Materiaal per event (in het schema, nog niet in de UI). \\
+inventory, event\_inventory & Voorraad en gebruik per event (in het schema, nog niet in de UI). \\
+\_afc\_migration\_backup & Back-up van policies/functies van vóór de v2-migratie; niet bereikbaar via de API. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Enumeraties, indexen en constraints}
+\begin{itemize}
+  \item \code{event\_type}: \code{event}, \code{workshop}, \code{project};
+        \code{event\_status}: \code{concept} $\rightarrow$ \code{voorbereid} $\rightarrow$ \code{afgerond} $\rightarrow$ \code{compleet};
+        \code{spreker\_rol}: \code{spreker}, \code{moderator}, \code{panellid}.
+  \item \code{registratie\_bron}: \code{afc\_ticket} (nieuw), \code{tally}, \code{ticket\_tailor}/\code{tickettailor}, \code{manueel}.
+  \item \textbf{Unieke indexen:} \code{events.ticket\_slug}; \code{registrations.ticket\_token};
+        \code{(event\_id, ticket\_code)} voor idempotente TicketTailor-imports;
+        \code{(event\_id, lower(email))} waar \code{ticket\_token IS NOT NULL AND cancelled\_at IS NULL}
+        --- één actief AFC-ticket per e-mailadres per event; \code{feedback\_forms.slug}.
+  \item \textbf{Partiële index} op actieve registraties (\code{cancelled\_at IS NULL}) voor snelle tellingen.
+  \item \textbf{CHECK-constraints:} feedbackschalen 1--5, \code{plaatsen > 0}, slugformaat
+        (kleine letters, cijfers en koppeltekens), \code{fields} is een JSON-array, \code{answers} een JSON-object,
+        \code{audience} is \code{confirmed} of \code{waitlist}.
+\end{itemize}
+
+\subsection{Storage}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l l X@{}}
+\toprule
+\normalfont\textbf{Bucket} & \textbf{Zichtbaarheid} & \textbf{Regels} \\
+\midrule
+ticket-cvs    & privé   & Enkel PDF, max.\ 15\,MB. \code{anon} mag enkel \emph{uploaden} in de map
+                          \code{<event\_id>/} van een event dat open staat; lezen kan enkel een teamlid
+                          (via een tijdelijke \emph{signed URL}). \\
+ticket-images & publiek & Eventafbeeldingen en website-banners; uploaden enkel door teamleden. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{RPC-functies}
+\label{sec:rpc}
+Alles wat een anonieme bezoeker mag, loopt via een functie met \code{SECURITY DEFINER} en een vast
+\code{search\_path}. Zo kan de functie de tabel lezen of schrijven, terwijl de bezoeker zelf geen
+rechten op die tabel heeft.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l l X@{}}
+\toprule
+\normalfont\textbf{Functie} & \textbf{Voor} & \textbf{Wat ze doet} \\
+\midrule
+get\_event\_ticket\_status   & anon & Aantal bevestigd/wachtlijst, volzet, CV verplicht, open \\
+register\_afc\_ticket        & anon & Inschrijving met alle controles (§\ref{sec:ticketing}) \\
+get\_ticket\_by\_token       & anon & Ticket tonen aan wie het token heeft \\
+cancel\_ticket\_by\_token    & anon & Uitschrijven via de link bij het ticket \\
+promote\_waitlist\_registration & team & Iemand van de wachtlijst naar bevestigd zetten \\
+get\_public\_feedback\_form  & anon & Formulier tonen (open, gesloten of onbekend) \\
+submit\_feedback\_response   & anon & Antwoorden valideren en bewaren \\
+get\_website\_wall           & anon & Enkel weergavevelden van zichtbare events, voor de embed \\
+get\_users\_info             & team & Naam en e-mail van teamleden bij rollen (uit \code{auth.users}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =============================================================================
+\clearpage
+\section{Routes en schermen}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily}l X@{}}
+\toprule
+\normalfont\textbf{Beheer (login vereist)} & \textbf{Functie} \\
+\midrule
+/dashboard           & Huidig academiejaar, snelle acties, recente events, \emph{readiness} van komende events \\
+/evenementen         & Overzicht per status, aanmaken/bewerken, statusflow, rollen, data-upload, website-zichtbaarheid \\
+/ticketing           & Alle events met ticketing: open/dicht, CV, wachtlijst, deelnemers, check-in-scanner, CSV \\
+/ticketing/:id       & Ticketinginstellingen van één event (slug, data, teksten, afbeelding) \\
+/mailing             & Mail opstellen, ontvangers kiezen, testmail, verzenden, historiek \\
+/feedback            & Formulieren beheren; bouwen (\code{/nieuw}, \code{/:id}) en antwoorden (\code{/:id/antwoorden}) \\
+/analyse             & KPI's en $\pm$\,15 grafieken per academiejaar \\
+/academiejaren       & Jaren beheren, huidig jaar zetten, e-mails exporteren \\
+/qr                  & QR-generator in huisstijl \\
+/debug               & Verbindingstests \\
+/prullenbak          & Herstellen of definitief verwijderen \\
+/ttoverview          & \emph{[OUD]} Historische TicketTailor-events (momentopname) \\
+\midrule
+\normalfont\textbf{Publiek} & \\
+\midrule
+/                    & Lijst van events waarvoor je kan inschrijven \\
+/events/:slug        & Eventpagina + inschrijfformulier (ook \code{/inschrijven/:slug}) \\
+/afgelopen           & Archief van afgelopen events \\
+/ticket/:slug/:token & Persoonlijk QR-ticket of wachtlijstbevestiging \\
+/uitschrijven/:token & Inschrijving annuleren \\
+/f/:slug             & Feedbackformulier (korte link voor QR-codes) \\
+/embed/events        & Overzicht voor een iframe op afcgent.be (ook \code{/workshops}, \code{/projects}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =============================================================================
+\section{Eventbeheer}
+
+\subsection{Levenscyclus}
+Een event doorloopt een lineaire statusmachine (\code{STATUS\_ORDER} in \file{types/event.ts}):
+
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  st/.style={draw=afcnavy,fill=white,rounded corners=8pt,minimum width=2.3cm,minimum height=0.8cm,line width=0.8pt},
+  arr/.style={-{Stealth[length=2mm]},line width=0.8pt,afcorange}]
+\node[st] (c) {Concept};
+\node[st,right=1.1cm of c] (v) {Voorbereid};
+\node[st,right=1.1cm of v] (a) {Afgerond};
+\node[st,right=1.1cm of a,fill=afcnavy,text=white] (k) {Compleet};
+\draw[arr] (c) -- (v); \draw[arr] (v) -- (a); \draw[arr] (a) -- (k);
+\node[below=0.15cm of c,font=\scriptsize,text=codegray,align=center] {inhoud invullen\\bewerkbaar};
+\node[below=0.15cm of v,font=\scriptsize,text=codegray,align=center] {klaar voor\\uitvoering};
+\node[below=0.15cm of a,font=\scriptsize,text=codegray,align=center] {data aanvullen\\bewerkbaar};
+\node[below=0.15cm of k,font=\scriptsize,text=codegray,align=center] {telt mee in\\analyse};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item Bewerken kan in \code{concept} en \code{afgerond}; alleen \code{compleet} telt mee in de analyse.
+  \item \textbf{Automatische to-do's} worden afgeleid uit lege velden (datum, locatie, tijden,
+        capaciteit, beschrijvingen, spreker) en staan naast handmatige to-do's.
+  \item \textbf{Readiness op het dashboard} berekent per komend event de dagen tot het event,
+        ontbrekende velden (kritiek of niet) en een urgentieniveau. Een event binnen 5 dagen dat nog in
+        \code{concept} staat, is kritiek.
+  \item \textbf{Rollen:} bij elk nieuw event wordt een standaardrol ``Aanwezig'' aangemaakt; teamleden
+        schrijven zich zelf in op rollen met tijdslot en aantal plaatsen.
+  \item \textbf{Website:} met \code{website\_visible} en een banner verschijnt het event op de embed (§\ref{sec:embed}).
+\end{itemize}
+
+\subsection{Inschrijvingen koppelen aan een event}
+De upload-dialoog van een event heeft vier bronnen:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{Bron} & \textbf{Formaat} & \textbf{Verwerking} \\
+\midrule
+AFC Ticketing  & automatisch  & Inschrijvingen via de tool staan al in \code{registrations} (bron \code{afc\_ticket}); geen import nodig \\
+Tally          & CSV          & \code{parseTallyCSV} $\rightarrow$ \code{insert}, bron \code{tally} \\
+TicketTailor   & CSV of HTML  & \code{upsert} op \code{(event\_id, ticket\_code)}: opnieuw importeren werkt bij \\
+Feedback (v1)  & CSV          & \code{parseFeedbackCSV} $\rightarrow$ \code{feedback} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+De CSV-parser is een eigen implementatie: BOM verwijderen, regeleindes normaliseren, lege rijen
+overslaan, velden tussen aanhalingstekens ondersteunen en kolomnamen normaliseren naar
+\code{snake\_case}, zodat een licht hernoemde kolom de import niet breekt.
+
+% =============================================================================
+\section{AFC Ticketing}
+\label{sec:ticketing}
+
+\subsection{Configuratie per event}
+Een teamlid zet ticketing aan in \code{/ticketing/:id}: een unieke \code{ticket\_slug} (gegenereerd met
+\code{slugify}), open/dicht, optionele openings- en sluitingsmomenten (ingevoerd in Brusselse tijd,
+opgeslagen als \code{timestamptz}), een introtekst en rich-text beschrijving, een afbeelding,
+``CV verplicht'' en ``wachtlijst bij volzet''. De capaciteit is \code{events.max\_deelnemers}.
+
+\subsection{Inschrijven}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  actor/.style={draw=afcnavy,fill=afcnavy,text=white,rounded corners=2pt,minimum width=2.7cm,minimum height=0.7cm,font=\small\bfseries},
+  msg/.style={-{Stealth[length=1.8mm]},line width=0.6pt},
+  ret/.style={msg,dashed,codegray}]
+\node[actor] (b) at (0,0) {Bezoeker};
+\node[actor] (st) at (4.6,0) {Storage};
+\node[actor] (db) at (10.4,0) {PostgreSQL (RPC)};
+\foreach \n in {b,st,db} \draw[codegray,line width=0.4pt] (\n.south) -- ++(0,-6.2);
+\draw[msg] (0,-0.9) -- node[above,fill=white,inner sep=1pt]{\code{get\_event\_ticket\_status(slug)}} (10.4,-0.9);
+\draw[ret] (10.4,-1.4) -- node[above,fill=white,inner sep=1pt]{open? volzet? CV verplicht?} (0,-1.4);
+\node[align=left,anchor=west,fill=white,inner sep=1pt] at (0.15,-2.0) {token = \code{mintTicketToken()} (40 hex-tekens)};
+\draw[msg] (0,-2.7) -- node[above,fill=white,inner sep=1pt]{upload \code{<event\_id>/\ldots.pdf}} (4.6,-2.7);
+\draw[msg] (0,-3.4) -- node[above,pos=0.6,fill=white,inner sep=1pt]{\code{register\_afc\_ticket(slug, naam, e-mail, \ldots, cv\_path, token)}} (10.4,-3.4);
+\draw[msg,afcorange] (10.4,-3.7) .. controls (11.5,-3.7) and (11.5,-4.6) .. node[right,text=afcorange,align=left]{\code{FOR UPDATE}\\controles,\\capaciteit,\\wachtlijst} (10.4,-4.6);
+\draw[ret] (10.4,-5.1) -- node[above,fill=white,inner sep=1pt]{\{token, eventSlug, waitlisted\}} (0,-5.1);
+\node[align=left,anchor=west,fill=white,inner sep=1pt] at (0.15,-5.7) {fout: melding, CV blijft in de bucket \quad·\quad succes: naar \code{/ticket/:slug/:token}};
+\end{tikzpicture}
+\caption{Inschrijfflow van AFC Ticketing.}
+\end{figure}
+
+\code{register\_afc\_ticket} is de kern. In één transactie:
+\begin{enumerate}
+  \item valideert ze token, naam en e-mailadres; een trigger bewaakt lengtes, voedselkeuze, het bestaan van
+        het CV en een limiet per netwerk;
+  \item \textbf{vergrendelt} ze de event-rij met \code{SELECT \ldots FOR UPDATE}, zodat twee
+        gelijktijdige inschrijvingen nooit allebei de laatste plaats krijgen;
+  \item controleert ze of ticketing aan staat, het event open is en het tijdvenster klopt;
+  \item eist ze een CV als dat verplicht is en controleert ze dat het pad in de map van dit event ligt;
+  \item weigert ze een tweede actieve inschrijving met hetzelfde e-mailadres;
+  \item telt ze de bevestigde inschrijvingen: bij volzet komt de persoon op de \textbf{wachtlijst}
+        (als die aan staat), anders volgt een foutmelding;
+  \item hergebruikt ze een eerder \emph{geannuleerde} rij van hetzelfde e-mailadres, of voegt een nieuwe
+        toe met bron \code{afc\_ticket} en \code{ticket\_code = left(token, 12)}.
+\end{enumerate}
+
+Het telefoonnummer wordt client-side genormaliseerd met een eigen landcodetabel
+(\file{lib/phone.ts}); de eetvoorkeur komt uit een vaste lijst.
+
+\subsection{Ticket, annuleren en wachtlijst}
+\begin{itemize}
+  \item Het \textbf{ticket} op \code{/ticket/:slug/:token} toont een QR-code (bibliotheek \code{qrcode})
+        met de URL van het ticket. Het token is het enige geheim: wie het niet heeft, kan het ticket
+        niet opvragen (\code{get\_ticket\_by\_token}).
+  \item \textbf{Uitschrijven} via \code{/uitschrijven/:token} zet \code{cancelled\_at}; de plaats komt vrij.
+  \item \textbf{Wachtlijst:} een teamlid promoveert iemand met \code{promote\_waitlist\_registration};
+        daarna kan een mail naar de doelgroep ``wachtlijst'' of ``bevestigd'' vertrekken.
+\end{itemize}
+
+\subsection{Check-in}
+Op \code{/ticketing} opent de \textbf{camerascanner} (\code{@yudiel/react-qr-scanner}). De gescande tekst
+gaat door \code{parseTicketPayload}, die een volledige ticket-URL, een \code{AFC:}/\code{TICKET:}-prefix of
+een los token herkent. Daarna zoekt de tool de registratie op token (of manueel op e-mailadres),
+weigert geannuleerde en wachtlijst-inschrijvingen, meldt ``al ingecheckt'' en zet anders
+\code{checked\_in = true} en \code{checked\_in\_at}. De eetvoorkeur verschijnt meteen op het scherm.
+Deelnemerslijsten zijn te filteren en als CSV te exporteren; CV's openen via een tijdelijke signed URL.
+
+% =============================================================================
+\section{Mailing}
+
+\subsection{Opstellen}
+De editor is gebouwd op \textbf{TipTap~3}. Variabelen tussen dubbele accolades worden per ontvanger
+ingevuld: \code{\{\{voornaam\}\}}, \code{\{\{naam\}\}}, \code{\{\{event\}\}}, \code{\{\{datum\}\}},
+\code{\{\{starttijd\}\}}, \code{\{\{locatie\}\}} en \code{\{\{ticket\_link\}\}}. De ontvangers zijn alle actieve
+inschrijvingen van één event, gefilterd op doelgroep (bevestigd of wachtlijst) en optioneel op bron.
+Er is een desktop- en mobiele preview en een knop ``testmail naar mezelf''.
+
+\subsection{Verzenden}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  actor/.style={draw=afcnavy,fill=afcnavy,text=white,rounded corners=2pt,minimum width=2.6cm,minimum height=0.7cm,font=\small\bfseries},
+  msg/.style={-{Stealth[length=1.8mm]},line width=0.6pt},
+  ret/.style={msg,dashed,codegray}]
+\node[actor] (b) at (0,0) {Browser};
+\node[actor] (f) at (4.2,0) {/api/mail};
+\node[actor] (s) at (8.6,0) {Supabase};
+\node[actor] (p) at (12.6,0) {Postal};
+\foreach \n in {b,f,s,p} \draw[codegray,line width=0.4pt] (\n.south) -- ++(0,-5.0);
+\draw[msg] (0,-0.9) -- node[above,fill=white,inner sep=1pt]{POST, JWT, $\leq$\,20 id's} (4.2,-0.9);
+\draw[msg] (4.2,-1.5) -- node[above,fill=white,inner sep=1pt]{\code{/auth/v1/user}} (8.6,-1.5);
+\draw[msg] (4.2,-2.1) -- node[above,fill=white,inner sep=1pt]{event + ontvangers (RLS)} (8.6,-2.1);
+\draw[ret] (8.6,-2.6) -- node[above,fill=white,inner sep=1pt]{enkel rijen van dit event} (4.2,-2.6);
+\draw[msg] (4.2,-3.2) -- node[above,fill=white,inner sep=1pt]{1 bericht per ontvanger} (12.6,-3.2);
+\draw[msg,afcorange] (4.2,-3.5) .. controls (5.2,-3.5) and (5.2,-3.9) .. node[right,text=afcorange]{herhalen} (4.2,-3.9);
+\draw[ret] (4.2,-4.5) -- node[above,fill=white,inner sep=1pt]{\{sent, failed, failures\}} (0,-4.5);
+\draw[msg,afcorange] (0,-4.75) .. controls (-1.0,-4.75) and (-1.0,-0.9) .. node[left,text=afcorange,align=right]{volgende\\chunk} (0,-0.9);
+\end{tikzpicture}
+\caption{Bulkmail in chunks via \code{/api/mail}.}
+\end{figure}
+
+\begin{itemize}
+  \item De browser stuurt de ontvangers in \textbf{chunks van 20} (de server aanvaardt max.\ 50), zodat
+        elke call ruim binnen de timeout blijft (\code{maxDuration} 60\,s) en de voortgang zichtbaar is.
+  \item De server haalt de ontvangers \emph{zelf} opnieuw op met het token van de gebruiker en filtert op
+        event, \code{cancelled\_at IS NULL} en doelgroep. Een gemanipuleerde lijst met id's van een ander
+        event levert dus niets op.
+  \item De HTML van de editor wordt \textbf{gesaneerd} (\code{sanitize-html}, enkel toegelaten tags), variabelen worden
+        \textbf{HTML-escaped} ingevuld (ze komen van publieke inschrijvingen), stijlen worden inline gezet
+        voor mailclients en er wordt een platte-tekstversie gegenereerd.
+  \item Elk bericht gaat apart naar \code{POST /api/v1/send/message} van Postal (header
+        \code{X-Server-API-Key}, timeout 20\,s). Fouten worden per adres teruggegeven.
+  \item Na het verzenden schrijft de browser een rij in \code{mail\_log} (onderwerp, HTML, aantallen,
+        afzender); de RLS-policy laat enkel inserts met de eigen gebruikers-id toe.
+\end{itemize}
+
+% =============================================================================
+\section{Feedbackformulieren}
+
+Een formulier is een rij in \code{feedback\_forms} met een JSON-array \code{fields}. Veldtypes:
+\code{stars} (3--10 sterren), \code{scale} (bv.\ 0--10 met labels), \code{short\_text},
+\code{long\_text}, \code{choice}, \code{checkboxes} en \code{email}; elk met \code{required}.
+De editor toont een live preview (desktop/mobiel). Een formulier kan aan een event gekoppeld zijn,
+heeft een sluitingsmoment en een bedanktekst.
+
+Bezoekers openen \code{/f/:slug} (handig in een QR-code op de slotslide). \code{submit\_feedback\_response}
+valideert \emph{in de database}: het formulier moet actief en nog open zijn, enkel gekende veld-id's
+worden bewaard, verplichte velden moeten ingevuld zijn, scores moeten gehele getallen binnen het bereik
+zijn, keuzes moeten uit de opties komen en de totale invoer is begrensd tot 50\,000 tekens. Teamleden
+zien de antwoorden per vraag op \code{/feedback/:id/antwoorden}.
+
+% =============================================================================
+\section{Website-embed}
+\label{sec:embed}
+
+Voor afcgent.be zijn drie publieke pagina's voorzien om in een iframe te tonen:
+\code{/embed/events}, \code{/embed/workshops} en \code{/embed/projects}. Ze halen hun data op met
+\code{get\_website\_wall(p\_type)}, die bewust \emph{alleen weergavevelden} teruggeeft (titel, datum,
+locatie, slug, ticketstatus, afbeeldingen) van events met \code{website\_visible = true}. Velden zoals
+\code{financieel\_resultaat} komen zo niet in de embed. \file{vercel.json} zet voor \code{/embed/*} de header
+\code{Content-Security-Policy: frame-ancestors https://afcgent.be https://www.afcgent.be}, zodat enkel de
+eigen website de pagina's mag inkaderen. Volgens de release notes is de integratie op de website nog
+in uitwerking.
+
+% =============================================================================
+\section{Analyse-engine}
+\label{sec:analytics}
+
+\code{useAnalytics} laadt per academiejaar alle events met status \code{compleet} inclusief hun
+registraties. Alle berekeningen zijn pure functies in \file{lib/analyticsUtils.ts} ($\pm$\,950 regels)
+die in de browser draaien. Filters werken zonder extra netwerkverkeer. Inschrijvingen uit AFC Ticketing
+tellen automatisch mee (bron ``AFC Ticketing'').
+
+\subsection{Kerncijfers}
+Met $R$ de registraties en $C\subseteq R$ de ingecheckte registraties:
+\[
+\text{check-in rate} = \frac{|C|}{|R|}\cdot 100\%, \qquad
+\text{bezetting} = \frac{\sum_{e\in E_{cap}} |R_e|}{\sum_{e\in E_{cap}} \text{max\_deelnemers}_e}\cdot 100\%
+\]
+waarbij $E_{cap}$ enkel de events met een ingestelde capaciteit bevat.
+
+\subsection{Event Success Score}
+\[
+S_e = 0{,}5\cdot \text{checkin}_e \;+\; 0{,}3\cdot \text{bezetting}_e \;+\; 0{,}2\cdot \frac{|R_e|}{\max_{f}|R_f|}\cdot 100
+\]
+Zonder capaciteit vervangt de genormaliseerde registratiescore de bezettingsterm. Klassen:
+\emph{excellent} ($\geq 75$), \emph{good} ($\geq 55$), \emph{average} ($\geq 35$), \emph{low}.
+
+\subsection{Overige analyses}
+Retentietrechter (ingeschreven $\rightarrow$ aanwezig $\rightarrow$ terugkerend op $\geq 2$ events),
+loyaliteit (``superfans''), kanaaleffectiviteit (\code{hoe\_gevonden} $\times$ check-in rate), profiel
+(faculteit, studiejaar, opleiding, e-maildomein), timing (uur, weekdag, dagen vooraf), vergelijking over
+academiejaren en regelgebaseerde \emph{strategische inzichten}. Identiteit over events heen is het
+genormaliseerde e-mailadres; er is geen aparte personentabel.
+
+% =============================================================================
+\section{QR-generator}
+
+De QR-generator (\file{pages/QRPage.tsx} + \file{lib/qr/*}) maakt QR-codes in de AFC-huisstijl en
+controleert dat ze scanbaar zijn. Types: link, telefoon (\code{tel:}, Belgische nummers naar \code{+32}),
+e-mail (\code{mailto:} met onderwerp en tekst), \textbf{ticketing} (kies een komend event, de code opent
+de inschrijfpagina) en \textbf{feedback} (kies een open formulier, de code opent \code{/f/:slug}).
+
+\begin{enumerate}
+  \item \textbf{Capaciteit:} een tabel met de bytecapaciteit per QR-versie (1--40) en foutcorrectie (L/M/Q/H)
+        bepaalt de kleinste passende versie.
+  \item \textbf{Foutcorrectie:} ``automatisch'' kiest H met logo en Q zonder.
+  \item \textbf{Contrast:} relatieve luminantie volgens WCAG; een kleurverloop blijft enkel als het
+        eindpunt minstens $4{,}5{:}1$ contrast haalt.
+  \item \textbf{Zelfverificatie:} de code wordt op drie resoluties gerenderd en met \code{jsQR} teruggelezen.
+        Lukt dat niet, dan versoepelt het algoritme stap voor stap (oranje ogen, verloop, ronde modules,
+        logo, foutcorrectie) en legt het in gewone taal uit wat er veranderd is.
+  \item \textbf{Export:} PNG, JPG, WEBP, SVG en PDF in 1024/2048/3072\,px, met een minimale printbreedte in cm.
+\end{enumerate}
+
+% =============================================================================
+\section{TicketTailor (historisch) en debugpagina}
+
+\paragraph{TicketTailor.} In v2.0.2 is alle code die de TicketTailor-API aansprak verwijderd, samen met de
+proxyfunctie en de API-sleutel. Het overzicht \code{/ttoverview} (in de zijbalk ``[OUD] TicketTailor'')
+leest nu een momentopname, \file{src/data/ticketTailorSnapshot.json} (vastgelegd op 17 december 2026).
+Historische inschrijvingen uit TicketTailor kunnen nog als CSV/HTML geïmporteerd worden.
+
+\paragraph{Debugpagina.} \code{/debug} (v2.0.3) voert een reeks alleen-lezen-controles uit en toont per
+controle status, detail en duur: huidige gebruiker, verbinding met Supabase, events lezen, bereikbaarheid
+van Postal via \code{/api/mail}, publieke ticketstatus, de bannerbucket en de embedpagina's. Er worden
+geen mails verstuurd en geen data gewijzigd.
+
+% =============================================================================
+\section{Build, configuratie en deployment}
+
+\subsection{Omgevingsvariabelen}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\raggedright\arraybackslash}p{5.2cm} l X@{}}
+\toprule
+\normalfont\textbf{Variabele} & \textbf{Zichtbaar in} & \textbf{Gebruik} \\
+\midrule
+VITE\_SUPABASE\_URL, VITE\_SUPABASE\_ANON\_KEY & browser + server & Supabase-project (anon key is publiek; RLS beschermt) \\
+VITE\_PUBLIC\_SITE\_URL   & browser & Basis-URL voor links in QR-codes \\
+SUPABASE\_URL, SUPABASE\_ANON\_KEY & server & Voor \code{/api/mail}; valt terug op de \code{VITE\_}-varianten \\
+POSTAL\_BASE\_URL, POSTAL\_API\_KEY & server & Postal HTTP API (sleutel is geheim) \\
+POSTAL\_FROM, POSTAL\_REPLY\_TO & server & Afzender en antwoordadres \\
+PUBLIC\_SITE\_URL         & server  & Basis-URL voor \code{\{\{ticket\_link\}\}} in mails \\
+API\_PORT, API\_HOST      & server  & Enkel bij self-hosting (standaard 127.0.0.1:3001) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Variabelen met prefix \code{VITE\_} worden bij het builden \emph{in} de bundle gebakken: na een wijziging
+moet opnieuw gebuild worden.
+
+\subsection{Optie A: Vercel}
+Vercel serveert \code{dist/} via zijn CDN en bouwt \file{api/mail.ts} als Node-functie (max.\ 60\,s).
+\file{vercel.json} herschrijft alle routes behalve \code{/api/*} naar \code{index.html} en zet de
+beveiligingsheaders (CSP, HSTS, framing). In Supabase moet de redirect-URL van het domein toegelaten zijn voor de OAuth-flow.
+
+\subsection{Optie B: Ubuntu 24.04 + Apache2}
+\file{DEPLOY\_UBUNTU\_APACHE.md} beschrijft een volledig zelf-gehoste opstelling:
+\begin{itemize}
+  \item Node 24 LTS voert \file{server/api-server.ts} rechtstreeks uit (TypeScript zonder build) als
+        \textbf{systemd-service} onder een aparte systeemgebruiker, met hardening
+        (\code{NoNewPrivileges}, \code{ProtectSystem=strict}, \code{ProtectHome}, \code{PrivateTmp}).
+  \item De API luistert enkel op \code{127.0.0.1:3001} en beperkt de request-body tot 2\,MB.
+  \item Apache serveert \code{frontend/dist} met \code{index.html} als fallback en stuurt \code{/api/} door
+        (\code{mod\_proxy}); TLS via Let's Encrypt.
+  \item Build met \code{npm run build:web} (enkel \code{vite build}).
+\end{itemize}
+
+\subsection{Lokaal ontwikkelen}
+\begin{lstlisting}[language=bash]
+cd frontend
+cp .env.example .env      # Supabase- en Postal-gegevens invullen
+npm install
+npm run dev               # http://localhost:5173, /api/mail via Vite-middleware
+\end{lstlisting}
+
+\subsection{Database migreren}
+Voor een bestaande v1-database: \file{schema-migration-to-v2.sql}, daarna \file{-v201.sql} en \file{-v202.sql}
+in de Supabase SQL-editor. De scripts zijn idempotent (\code{IF NOT EXISTS}, \code{CREATE OR REPLACE}) en
+bewaren de vorige toestand van policies en functies in \code{\_afc\_migration\_backup}.
+
+% =============================================================================
+\section{Beveiliging}
+
+Deze sectie beschrijft de toestand \emph{na} het uitvoeren van
+\file{schema-migration-to-v204-security.sql}. De audit staat in \file{docs/security/SECURITY\_AUDIT.md}.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm} X@{}}
+\toprule
+\textbf{Maatregel} & \textbf{Implementatie} \\
+\midrule
+Identiteit team     & Microsoft Entra ID via Supabase Auth (OIDC); geen eigen wachtwoorden \\
+Autorisatie         & RLS op elke tabel, met een \emph{restrictive} ledenpoort bovenop alle andere policies; \code{anon} leest enkel publieke event-kolommen \\
+Misbruik            & Limiet per netwerk op inschrijvingen en feedback, limiet op CV-uploads, maximale tekstlengtes \\
+Publieke acties     & \code{SECURITY DEFINER}-functies met eigen validatie en vast \code{search\_path} \\
+Race conditions     & Rij-lock (\code{FOR UPDATE}) bij inschrijven; unieke partiële index per e-mailadres \\
+Tickets             & Willekeurig token van 40 hex-tekens (160 bit) uit \code{crypto.randomUUID()}; enkel wie het heeft, ziet of annuleert het ticket \\
+CV's                & Privébucket, enkel PDF tot 15\,MB, upload enkel in de map van een open event, lezen via signed URL \\
+Mail                & Postal-sleutel enkel server-side; ontvangers server-side gevalideerd; HTML gesaneerd, variabelen ge-escaped \\
+Inbedding           & CSP op alle pagina's; enkel \code{/embed} mag in een iframe, en enkel op afcgent.be \\
+Hosting             & API enkel op localhost achter Apache; systemd-hardening; body-limiet \\
+Dataverlies         & Soft delete + prullenbak; migratiescripts met back-up \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Persoonsgegevens (GDPR).} V2 bewaart meer persoonsgegevens dan v1: telefoonnummer,
+eetvoorkeur, vrije tekst en CV's. Aanbevolen: een bewaartermijn vastleggen (bv.\ CV's verwijderen en
+registraties anonimiseren na $n$ maanden), dit vermelden op de inschrijfpagina, en de e-mailexport en
+mailing enkel gebruiken voor doeleinden waarvoor toestemming gegeven werd.
+
+% =============================================================================
+\section{Aandachtspunten en aanbevelingen}
+\label{sec:aanbevelingen}
+
+Een eerlijk overzicht van technische schuld in v2.0.4, gerangschikt op prioriteit.
+
+\begin{enumerate}
+  \item \textbf{Fijnmazigere rechten voor het team.} Elk AFC-lid kan alles, ook CV's
+        lezen. Overweeg rollen (bv.\ \code{admin}, \code{lid}) en policies die daarop filteren.
+  \item \textbf{Type-check faalt.} \code{npm run build} (\code{tsc -b}) faalt op oudere typefouten; de
+        self-hosting-handleiding gebruikt daarom \code{build:web}. De typefouten oplossen en de type-check
+        terug verplicht maken voorkomt regressies.
+  \item \textbf{Eén bron voor types en schema.} \file{types/event.ts}, \file{types/index.ts} en
+        \file{types/academiejaar.ts} overlappen en verschillen (bv.\ \code{'tickettailor'} vs.\
+        \code{'ticket\_tailor'}). Supabase CLI-migraties en \code{supabase gen types typescript} houden schema
+        en types synchroon.
+  \item \textbf{Dode code.} \file{Eventcrewsection .tsx} (met spatie in de bestandsnaam) gebruikt de tabellen
+        \code{profiles}, \code{crew\_rollen} en \code{event\_crew}, die niet in het schema staan. Verwijderen
+        of omzetten naar \code{event\_rollen}.
+  \item \textbf{Eén Supabase-client.} \file{lib/supabase.ts} en \file{context/Authcontext.tsx} maken elk een
+        client aan; twee Auth-instanties op dezelfde storage-sleutel kunnen botsen bij token-refresh.
+  \item \textbf{Transacties.} Event aanmaken (event + rol + sprekers + domeinen) en ``huidig jaar zetten''
+        zijn meerdere losse requests; een RPC per operatie maakt ze atomair. Ook \code{mail\_log} wordt pas na
+        het verzenden vanuit de browser geschreven; sluit iemand het tabblad halverwege, dan ontbreekt de log.
+  \item \textbf{Bevestigingsmail.} Na het inschrijven krijgt de deelnemer het ticket enkel op het scherm. Een
+        automatische mail met de ticketlink (via dezelfde Postal-koppeling) voorkomt dat tickets zoekraken.
+  \item \textbf{Bewaartermijn CV's.} CV's blijven onbeperkt staan, ook na annuleren of een mislukte
+        inschrijving. Zie \file{docs/security/SECURITY\_AUDIT.md}.
+  \item \textbf{Testen en CI.} Er zijn geen geautomatiseerde tests. \code{register\_afc\_ticket} en
+        \code{submit\_feedback\_response} (pgTAP), en de pure functies in \file{analyticsUtils.ts},
+        \file{csvParser.ts}, \file{ticketing.ts}, \file{phone.ts} en \file{lib/qr} (Vitest) zijn goede kandidaten.
+\end{enumerate}
+
+% =============================================================================
+\section{Roadmap}
+\begin{itemize}
+  \item \textbf{Website-integratie} van de \code{/embed}-pagina's op afcgent.be afronden.
+  \item \textbf{Automatische mails:} bevestiging met ticket, herinnering de dag voordien, melding bij
+        promotie van de wachtlijst.
+  \item \textbf{Feedback v1 uitfaseren:} oude \code{feedback}-data omzetten naar \code{feedback\_forms} en de
+        resultaten meenemen in de analysepagina.
+  \item \textbf{Materiaal en voorraad:} de bestaande tabellen \code{inventory}, \code{event\_inventory} en
+        \code{event\_materiaal} in de UI brengen.
+  \item \textbf{Rollen en rechten} voor teamleden (aanbeveling 2).
+\end{itemize}
+
+% =============================================================================
+\appendix
+\section{Woordenlijst}
+\begin{description}[style=nextline,leftmargin=2.2cm]
+  \item[SPA] Single-page application: één HTML-pagina, navigatie gebeurt in JavaScript.
+  \item[PostgREST] Laag van Supabase die PostgreSQL-tabellen automatisch als REST-API aanbiedt.
+  \item[RLS] Row Level Security: per-rij toegangsregels in PostgreSQL, afgedwongen bij elke query.
+  \item[RPC] Remote procedure call: een PostgreSQL-functie die via de API aangeroepen wordt.
+  \item[SECURITY DEFINER] Functie die met de rechten van haar eigenaar draait, niet van de aanroeper.
+  \item[JWT] JSON Web Token: ondertekend toegangstoken met de identiteit van de gebruiker.
+  \item[Anon key] Publieke Supabase-sleutel; geeft enkel de rechten die RLS toelaat.
+  \item[Signed URL] Tijdelijke link naar een privébestand in Supabase Storage.
+  \item[Postal] Open-source mailserver met HTTP-API voor het versturen van e-mail.
+  \item[Soft delete] Markeren als verwijderd (\code{deleted\_at}) in plaats van fysiek verwijderen.
+\end{description}
+
+\end{document}

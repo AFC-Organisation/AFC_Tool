@@ -12,6 +12,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { csvCell } from '@/lib/csv';
 import type { EventWithRegistrations } from '../types/academiejaar';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -191,7 +192,7 @@ function exportRegistrationsCSV(registrations: Registration[], eventTitle: strin
     r.ingediend_op ? formatDateTime(r.ingediend_op) : '',
     r.checked_in ? 'Ja' : 'Nee',
   ]);
-  const csv = [headers, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

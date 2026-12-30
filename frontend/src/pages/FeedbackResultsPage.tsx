@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/lib/datetime';
+import { csvCell } from '@/lib/csv';
 import { copyFeedbackLink, FIELD_TYPE_LABELS, formStatus } from '@/lib/feedback';
 import {
   deleteFeedbackResponse,
@@ -41,13 +42,12 @@ function answerToText(v: FeedbackAnswer | undefined): string {
 }
 
 function downloadCsv(form: FeedbackForm, responses: FeedbackResponse[]) {
-  const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
   const header = ['Ingediend op', ...form.fields.map((f) => f.label)];
   const rows = responses.map((r) => [
     formatDateTime(r.submitted_at),
     ...form.fields.map((f) => answerToText(r.answers[f.id])),
   ]);
-  const csv = '\uFEFF' + [header, ...rows].map((row) => row.map(esc).join(';')).join('\r\n');
+  const csv = '\uFEFF' + [header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;

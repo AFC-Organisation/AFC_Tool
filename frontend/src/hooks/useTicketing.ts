@@ -11,6 +11,16 @@ import type { Event, TicketRegistration } from '@/types/event';
 const CV_BUCKET = 'ticket-cvs';
 const MAX_CV_BYTES = 15 * 1024 * 1024;
 
+/**
+ * Enige event-kolommen die een bezoeker zonder login mag lezen. De database dwingt
+ * dit af (GRANT in schema-migration-to-v204-security.sql); hou beide lijsten gelijk.
+ */
+const PUBLIC_EVENT_COLUMNS =
+  'id, titel, type, event_datum, locatie, deuren_open, start_tijd, einde_tijd, ' +
+  'beschrijving_website, max_deelnemers, deleted_at, ticket_enabled, ticket_slug, ' +
+  'ticket_intro, ticket_description, ticket_is_open, ticket_image_path, ' +
+  'registration_opens_at, registration_closes_at, cv_required, waitlist_enabled';
+
 export type TicketEventStats = {
   eventId: string;
   total: number;
@@ -108,14 +118,14 @@ export function usePublicOpenEvents() {
       try {
         const { data, error: qError } = await supabase
           .from('events')
-          .select('*')
+          .select(PUBLIC_EVENT_COLUMNS)
           .eq('ticket_enabled', true)
           .eq('ticket_is_open', true)
           .is('deleted_at', null)
           .order('event_datum', { ascending: true });
         if (qError) throw qError;
         if (cancelled) return;
-        const open = ((data as Event[]) || []).filter(isEventAcceptingRegistrations);
+        const open = ((data as unknown as Event[]) || []).filter(isEventAcceptingRegistrations);
         setEvents(open);
       } catch (err: unknown) {
         if (!cancelled) {
@@ -142,13 +152,13 @@ export function usePublicPastEvents() {
       setLoading(true);
       const { data } = await supabase
         .from('events')
-        .select('*')
+        .select(PUBLIC_EVENT_COLUMNS)
         .eq('ticket_enabled', true)
         .is('deleted_at', null)
         .order('event_datum', { ascending: false });
 
       const now = Date.now();
-      const past = ((data as Event[]) || []).filter((e) => {
+      const past = ((data as unknown as Event[]) || []).filter((e) => {
         if (isEventAcceptingRegistrations(e)) return false;
         if (!e.event_datum) return !e.ticket_is_open;
         return new Date(e.event_datum).getTime() < now || !e.ticket_is_open;
@@ -164,13 +174,13 @@ export function usePublicPastEvents() {
 export async function fetchEventBySlug(slug: string): Promise<Event | null> {
   const { data, error } = await supabase
     .from('events')
-    .select('*')
+    .select(PUBLIC_EVENT_COLUMNS)
     .eq('ticket_slug', slug)
     .eq('ticket_enabled', true)
     .is('deleted_at', null)
     .maybeSingle();
   if (error) throw error;
-  return data as Event | null;
+  return data as unknown as Event | null;
 }
 
 export async function fetchRegistrationByToken(
@@ -312,9 +322,8 @@ export async function registerForEvent(
     };
   }
 
-  if (cvPath) {
-    await supabase.storage.from(CV_BUCKET).remove([cvPath]);
-  }
+  // Een al geüpload CV blijft hier staan: bezoekers mogen niets verwijderen in de
+  // bucket. database/security-check.sql toont zulke bestanden.
   const rpcMessage = error?.message ?? '';
   throw new Error(
     rpcMessage.replace(/^.*ERROR:\s*/i, '').split('\n')[0] || 'Inschrijven mislukt.',

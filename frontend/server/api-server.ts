@@ -30,6 +30,7 @@ function send(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
   });
   res.end(JSON.stringify(body));
 }
@@ -46,7 +47,9 @@ async function readBody(req: http.IncomingMessage): Promise<string> {
 }
 
 const server = http.createServer(async (req, res) => {
-  const path = new URL(req.url ?? '/', 'http://localhost').pathname.replace(/\/+$/, '');
+  // Geen new URL(): die gooit een fout op een misvormde URL, en die zou hier het hele
+  // proces doen stoppen.
+  const path = (req.url ?? '/').split('?', 1)[0].replace(/\/+$/, '');
   const handler = ROUTES[path];
   if (!handler) return send(res, 404, { error: 'Niet gevonden.' });
 

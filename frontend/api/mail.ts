@@ -1,13 +1,15 @@
 /**
  * POST /api/mail — bulkmail via de Postal HTTP API naar ingeschrevenen / wachtlijst.
  *
- * Self-contained (geen extra imports) zodat Vercel dit als losse serverless
- * function kan bundelen. Lokaal gebruikt vite.config.ts dezelfde
- * `handleMailRequest` als middleware, dus `npm run dev` werkt ook.
+ * Importeert niets uit src/, zodat Vercel dit als losse serverless function kan
+ * bundelen. Lokaal gebruikt vite.config.ts dezelfde `handleMailRequest` als
+ * middleware, dus `npm run dev` werkt ook.
  *
  * Supabase wordt via REST aangesproken met het token van de ingelogde gebruiker,
  * zodat RLS gewoon van toepassing blijft (geen service-role key nodig).
+ * Enkel AFC-leden mogen mailen; de database beslist wie dat is (is_afc_member).
  */
+import sanitizeHtml from 'sanitize-html';
 
 export type MailEnv = Record<string, string | undefined>;
 
@@ -55,6 +57,8 @@ type EventRow = {
 export type MailResult = { status: number; body: unknown };
 
 const MAX_CHUNK = 50;
+const MAX_SUBJECT_LENGTH = 250;
+const MAX_HTML_LENGTH = 200_000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -101,13 +105,18 @@ function personalize(template: string, vars: Record<string, string>): string {
   });
 }
 
-/** Strip gevaarlijke elementen/attributen uit editor-HTML (defense in depth). */
+/** Laat enkel door wat de editor zelf kan maken; al de rest verdwijnt. */
 function sanitizeEditorHtml(html: string): string {
-  return html
-    .replace(/<(script|style|iframe|object|embed|form)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|iframe|object|embed|form|input|meta|link)[^>]*\/?>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
+  return sanitizeHtml(html, {
+    allowedTags: [
+      'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'h2', 'h3',
+      'ul', 'ol', 'li', 'blockquote', 'hr', 'a',
+    ],
+    allowedAttributes: { a: ['href'], p: ['style'], h2: ['style'], h3: ['style'] },
+    allowedStyles: { '*': { 'text-align': [/^(left|center|right|justify)$/] } },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowProtocolRelative: false,
+  });
 }
 
 /** Geeft editor-HTML inline styles mee zodat het er in Outlook/Gmail ook goed uitziet. */
@@ -196,6 +205,23 @@ async function getUser(env: MailEnv, token: string) {
   return user?.id ? user : null;
 }
 
+/** null = de databasefunctie ontbreekt (migratie v2.0.4 nog niet uitgevoerd). */
+async function isAfcMember(env: MailEnv, token: string): Promise<boolean | null> {
+  const { url, anon } = supabaseConfig(env);
+  const res = await fetch(`${url}/rest/v1/rpc/is_afc_member`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: anon,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) return false;
+  return (await res.json()) === true;
+}
+
 async function rest<T>(env: MailEnv, token: string, path: string): Promise<T> {
   const { url, anon } = supabaseConfig(env);
   const res = await fetch(`${url}/rest/v1/${path}`, {
@@ -206,7 +232,9 @@ async function rest<T>(env: MailEnv, token: string, path: string): Promise<T> {
     },
   });
   if (!res.ok) {
-    throw new Error(`Database-fout (${res.status}): ${await res.text()}`);
+    // Details enkel in de serverlog: PostgREST-fouten bevatten tabel- en kolomnamen.
+    console.error('[api/mail] database-fout', res.status, await res.text());
+    throw new Error('database');
   }
   return (await res.json()) as T;
 }
@@ -302,40 +330,54 @@ export async function handleMailRequest(
     : '';
   if (!token) return { status: 401, body: { error: 'Niet ingelogd.' } };
 
-  const postal = postalConfig(env);
-  if (!postal) {
-    return {
-      status: 503,
-      body: {
-        error:
-          'Postal niet geconfigureerd. Zet POSTAL_BASE_URL, POSTAL_API_KEY en POSTAL_FROM in .env (lokaal) of in Vercel.',
-      },
-    };
-  }
-
-  let body: Body;
   try {
-    body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Body;
-  } catch {
-    return { status: 400, body: { error: 'Ongeldige JSON body.' } };
-  }
-
-  const subject = body?.subject?.trim();
-  const rawHtml = body?.html?.trim();
-  if (!subject || !rawHtml || htmlToText(rawHtml).length === 0) {
-    return { status: 400, body: { error: 'Onderwerp en bericht zijn verplicht.' } };
-  }
-
-  try {
+    // Eerst wie, dan pas wat: zonder geldige sessie geven we niets prijs over de server.
     const user = await getUser(env, token);
     if (!user) return { status: 401, body: { error: 'Ongeldige of verlopen sessie.' } };
+    const member = await isAfcMember(env, token);
+    if (member === null) {
+      return {
+        status: 503,
+        body: { error: 'Databasemigratie v2.0.4 is nog niet uitgevoerd; mailen staat uit.' },
+      };
+    }
+    if (!member) return { status: 403, body: { error: 'Je account heeft geen toegang.' } };
+
+    const postal = postalConfig(env);
+    if (!postal) {
+      return {
+        status: 503,
+        body: {
+          error:
+            'Postal niet geconfigureerd. Zet POSTAL_BASE_URL, POSTAL_API_KEY en POSTAL_FROM in .env (lokaal) of in Vercel.',
+        },
+      };
+    }
+
+    let body: Body;
+    try {
+      body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Body;
+    } catch {
+      return { status: 400, body: { error: 'Ongeldige JSON body.' } };
+    }
+
+    // Regeleindes weg: een onderwerp is één header.
+    const subject =
+      typeof body?.subject === 'string' ? body.subject.replace(/[\r\n]+/g, ' ').trim() : '';
+    const rawHtml = typeof body?.html === 'string' ? body.html.trim() : '';
+    if (!subject || !rawHtml || htmlToText(rawHtml).length === 0) {
+      return { status: 400, body: { error: 'Onderwerp en bericht zijn verplicht.' } };
+    }
+    if (subject.length > MAX_SUBJECT_LENGTH || rawHtml.length > MAX_HTML_LENGTH) {
+      return { status: 400, body: { error: 'Onderwerp of bericht is te lang.' } };
+    }
 
     const siteUrl = (env.PUBLIC_SITE_URL || req.origin || '').replace(/\/$/, '');
     const contentHtml = inlineStyles(sanitizeEditorHtml(rawHtml));
 
     let event: EventRow | null = null;
     if (body.eventId) {
-      if (!UUID_RE.test(body.eventId)) {
+      if (typeof body.eventId !== 'string' || !UUID_RE.test(body.eventId)) {
         return { status: 400, body: { error: 'Ongeldig eventId.' } };
       }
       event = await fetchEvent(env, token, body.eventId);
@@ -368,7 +410,9 @@ export async function handleMailRequest(
       if (body.audience !== 'confirmed' && body.audience !== 'waitlist') {
         return { status: 400, body: { error: 'Ongeldige doelgroep.' } };
       }
-      const ids = (body.registrationIds ?? []).filter((id) => UUID_RE.test(id));
+      const ids = (Array.isArray(body.registrationIds) ? body.registrationIds : []).filter(
+        (id) => typeof id === 'string' && UUID_RE.test(id),
+      );
       if (ids.length === 0) return { status: 400, body: { error: 'Geen ontvangers opgegeven.' } };
       if (ids.length > MAX_CHUNK) {
         return { status: 400, body: { error: `Maximaal ${MAX_CHUNK} ontvangers per request.` } };
@@ -384,7 +428,9 @@ export async function handleMailRequest(
           ? 'is_waitlisted=is.true'
           : 'or=(is_waitlisted.is.null,is_waitlisted.is.false)',
       ];
-      const sources = (body.sources ?? []).filter((s) => /^[a-z_]+$/.test(s));
+      const sources = (Array.isArray(body.sources) ? body.sources : []).filter(
+        (s) => typeof s === 'string' && /^[a-z_]+$/.test(s),
+      );
       if (sources.length) params.push(`bron=in.(${sources.join(',')})`);
       recipients = await rest<Recipient[]>(env, token, `registrations?${params.join('&')}`);
     } else {
@@ -433,9 +479,8 @@ export async function handleMailRequest(
       body: { sent, failed: failures.length, failures, total: valid.length },
     };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Mailen mislukt';
-    console.error('[api/mail]', message);
-    return { status: 500, body: { error: message } };
+    console.error('[api/mail]', err instanceof Error ? err.message : err);
+    return { status: 500, body: { error: 'Mailen mislukt door een serverfout. Probeer opnieuw.' } };
   }
 }
 

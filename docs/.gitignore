@@ -1,0 +1,13 @@
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.vrb
+*.fls
+*.fdb_latexmk
+build.log
+
+# Beveiligingsaudit: beschrijft kwetsbaarheden, niet in de repo
+/security/

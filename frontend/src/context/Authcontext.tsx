@@ -13,7 +13,6 @@ interface AuthContextType {
   user: User | null
   session: Session | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   loginWithMicrosoft: () => Promise<void>
 }
@@ -44,11 +43,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe()
   }, [])
 
-  const login = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) throw error
-  }
-
   const logout = async () => {
     const { error } = await supabase.auth.signOut()
     if (error) throw error
@@ -67,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, login, loginWithMicrosoft, logout }}>
+    <AuthContext.Provider value={{ user, session, loading, loginWithMicrosoft, logout }}>
       {children}
     </AuthContext.Provider>
   )

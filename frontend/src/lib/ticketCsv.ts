@@ -1,11 +1,7 @@
+import { csvCell } from '@/lib/csv';
 import { formatDateTime } from '@/lib/datetime';
 import { foodLabel } from '@/lib/food';
 import type { TicketRegistration } from '@/types/event';
-
-function csvCell(value: string) {
-  const escaped = value.replaceAll('"', '""');
-  return `"${escaped}"`;
-}
 
 export function registrationsToCsv(
   rows: TicketRegistration[],
@@ -41,7 +37,8 @@ export function registrationsToCsv(
       row.checked_in_at || row.checked_in ? 'Ja' : 'Nee',
       formatDateTime(row.checked_in_at),
       formatDateTime(row.cancelled_at),
-      row.ticket_token ?? '',
+      // Niet het volledige token: daarmee kan iedereen het ticket openen en annuleren.
+      row.ticket_code ?? '',
     ]
       .map(csvCell)
       .join(';'),

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
-import { Scanner } from '@yudiel/react-qr-scanner';
+import { prepareZXingModule, Scanner } from '@yudiel/react-qr-scanner';
+import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 import { AlertTriangle, CheckCircle2, QrCode, XCircle } from 'lucide-react';
 import { foodLabel } from '@/lib/food';
 import { checkInByPayload } from '@/hooks/useTicketing';
@@ -15,6 +16,15 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { Event } from '@/types/event';
+
+// Standaard haalt de scanner zijn WebAssembly op bij een externe CDN (jsDelivr).
+// Code op een adminpagina serveren we zelf; de CSP blokkeert de CDN.
+prepareZXingModule({
+  overrides: {
+    locateFile: (path: string, prefix: string) =>
+      path.endsWith('.wasm') ? zxingWasmUrl : prefix + path,
+  },
+});
 
 type ScanResult = {
   kind: 'ok' | 'repeat' | 'error';

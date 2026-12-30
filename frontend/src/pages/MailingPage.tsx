@@ -62,6 +62,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { sanitizeRichHtml } from '@/lib/richText';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { useAcademicYears } from '@/hooks/useAcademicYears';
@@ -184,10 +185,12 @@ function previewText(text: string, event?: MailEvent) {
 
 function previewHtml(html: string, event?: MailEvent) {
   const sample = buildSampleVars(event);
-  return html.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, k: string) => {
+  const filled = html.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, k: string) => {
     const val = sample[k.toLowerCase()];
     return val === undefined ? m : escapeHtml(val);
   });
+  // De historiek komt uit de database en kan dus door een ander account geschreven zijn.
+  return sanitizeRichHtml(filled);
 }
 
 function loadDraft(): { subject: string; html: string } {

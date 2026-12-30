@@ -149,8 +149,22 @@ sudo a2enmod proxy proxy_http headers expires ssl rewrite
         Header set Cache-Control "no-cache"
     </Files>
 
+    # ── Beveiligingsheaders (zelfde als frontend/vercel.json) ──
+    ServerSignature Off
+    Header always set Strict-Transport-Security "max-age=31536000"
     Header always set X-Content-Type-Options "nosniff"
-    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Referrer-Policy "same-origin"
+    Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+
+    # Enkel /embed/ mag in een iframe, en enkel op afcgent.be
+    # (THE_REQUEST = de originele aanvraag; blijft gelijk na de omleiding naar index.html)
+    Header always set X-Frame-Options "DENY" "expr=%{THE_REQUEST} !~ m#^\S+ /embed/#"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" "expr=%{THE_REQUEST} !~ m#^\S+ /embed/#"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors https://afcgent.be https://www.afcgent.be" "expr=%{THE_REQUEST} =~ m#^\S+ /embed/#"
+
+    # Ticketlinks bevatten een geheim token: niet in zoekmachines
+    Header always set X-Robots-Tag "noindex, nofollow" "expr=%{THE_REQUEST} =~ m#^\S+ /(ticket|uitschrijven)/#"
 
     ErrorLog  ${APACHE_LOG_DIR}/afc-tool-error.log
     CustomLog ${APACHE_LOG_DIR}/afc-tool-access.log combined
@@ -204,7 +218,9 @@ sudo chmod -R o+rX dist
 sudo systemctl restart afc-api
 ```
 
-Bevat de update een databasemigratie? Run die dan eerst in de Supabase SQL editor.
+Bevat de update een databasemigratie? Run die in de Supabase SQL editor vóór de deploy, tenzij bovenaan het SQL-bestand iets anders staat. **v2.0.4 is zo'n uitzondering**: eerst deployen, dan `database/schema-migration-to-v204-security.sql` uitvoeren.
+
+Draai na elke migratie `database/security-check.sql`. Geen rijen betekent dat alles in orde is.
 
 ## 10. Problemen oplossen
 

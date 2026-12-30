@@ -132,7 +132,7 @@ export function AttendeeTable({
     }
     try {
       const url = await getCvSignedUrl(reg.cv_path);
-      window.open(url, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'CV openen mislukt');
     }

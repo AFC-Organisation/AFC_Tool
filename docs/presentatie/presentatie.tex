@@ -1,0 +1,564 @@
+% =============================================================================
+%  AFC Tool 2 — Presentatie voor niet-technische collega's
+%  Compileren:  latexmk -pdf presentatie.tex   (of 2x pdflatex)
+%
+%  Screenshots: zet PNG's in de map screenshots/ met de namen hieronder.
+%  Ontbreekt een bestand, dan toont de slide een grijze placeholder.
+%    dashboard.png  evenementen.png  ticketing-admin.png  publiek-event.png
+%    ticket.png     scanner.png      mailing.png          feedback-editor.png
+%    analyse.png    qr.png           embed.png
+% =============================================================================
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[dutch]{babel}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.misc,calc}
+\usepackage{booktabs}
+
+% ── Huisstijl ────────────────────────────────────────────────────────────────
+\definecolor{afcnavy}{HTML}{041C3A}
+\definecolor{afcorange}{HTML}{ED6425}
+\definecolor{afcpaper}{HTML}{F0F2F5}
+\definecolor{afcgray}{HTML}{5B6573}
+
+\setbeamercolor{normal text}{fg=afcnavy,bg=white}
+\setbeamercolor{structure}{fg=afcorange}
+\setbeamercolor{frametitle}{fg=afcnavy,bg=white}
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{subtitle}{fg=white}
+\setbeamercolor{item}{fg=afcorange}
+\setbeamercolor{block title}{fg=white,bg=afcnavy}
+\setbeamercolor{block body}{fg=afcnavy,bg=afcpaper}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\Huge}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\raisebox{0.15ex}{\color{afcorange}\rule{0.55ex}{0.55ex}}}
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.35cm}\hspace*{0.1cm}\insertframetitle\par
+  \hspace*{0.1cm}{\color{afcorange}\rule{1.6cm}{2.5pt}}\par\vspace*{-0.1cm}}
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{\hspace*{0.6cm}{\tiny\color{afcgray}AFC Tool 2 \textperiodcentered{} Academics for Companies Gent}\hfill
+  {\tiny\color{afcgray}\insertframenumber}\hspace*{0.6cm}}\vspace*{0.3cm}}
+
+% ── Helpers ──────────────────────────────────────────────────────────────────
+% \screenshot[breedte]{bestand}{omschrijving}
+\newcommand{\screenshot}[3][\linewidth]{%
+  \IfFileExists{screenshots/#2}{%
+    \begin{tikzpicture}
+      \node[inner sep=0pt] (img) {\includegraphics[width=#1]{screenshots/#2}};
+      \draw[afcgray!40,line width=0.6pt,rounded corners=2pt] (img.south west) rectangle (img.north east);
+    \end{tikzpicture}}{%
+    \begin{tikzpicture}
+      \node[draw=afcgray!60,dashed,fill=afcpaper,rounded corners=4pt,minimum width=#1,
+            minimum height=0.56*#1,align=center,text=afcgray,font=\small]
+        {\Large\textbf{Screenshot}\\[3pt] #3\\[2pt]\scriptsize\texttt{screenshots/#2}};
+    \end{tikzpicture}}}
+
+% Gekleurd tegeltje met icoon-letter, titel en tekst
+\newcommand{\tegel}[3]{%
+  \begin{tikzpicture}
+    \node[fill=afcpaper,rounded corners=5pt,minimum width=3.9cm,minimum height=1.75cm,
+          text width=3.6cm,align=left,inner sep=5pt] (t) {};
+    \node[anchor=north west,fill=afcorange,text=white,circle,inner sep=1pt,minimum size=0.5cm,
+          font=\scriptsize\bfseries] at ([xshift=5pt,yshift=-5pt]t.north west) {#1};
+    \node[anchor=north west,text width=2.9cm,align=left] at ([xshift=0.8cm,yshift=-4pt]t.north west)
+      {{\small\bfseries #2}\\[2pt]{\scriptsize\color{afcgray}#3}};
+  \end{tikzpicture}}
+
+\newcommand{\sectieslide}[2]{%
+  {\setbeamercolor{background canvas}{bg=afcnavy}
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+      \fill[afcorange] ([yshift=1.6cm]current page.south west) rectangle ([yshift=1.75cm]current page.south east);
+      \node[anchor=west,text=afcorange,font=\large\bfseries] at ([xshift=1.2cm,yshift=0.9cm]current page.west) {#1};
+      \node[anchor=west,text=white,font=\fontsize{34}{40}\selectfont\bfseries] at ([xshift=1.2cm,yshift=-0.1cm]current page.west) {#2};
+    \end{tikzpicture}
+  \end{frame}}}
+
+\title{AFC Tool 2}
+\subtitle{Alles voor onze events op één plek}
+\date{december 2026}
+
+% =============================================================================
+\begin{document}
+
+% ── Titel ────────────────────────────────────────────────────────────────────
+{\setbeamercolor{background canvas}{bg=afcnavy}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[afcorange] ([yshift=1.6cm]current page.south west) rectangle ([yshift=1.75cm]current page.south east);
+    \node[anchor=west,text=afcorange,font=\large\bfseries] at ([xshift=1.2cm,yshift=1.5cm]current page.west)
+      {ACADEMICS FOR COMPANIES \textperiodcentered{} GENT};
+    \node[anchor=west,text=white,font=\fontsize{48}{54}\selectfont\bfseries] at ([xshift=1.2cm,yshift=0.3cm]current page.west)
+      {AFC Tool 2};
+    \node[anchor=west,text=white,font=\Large] at ([xshift=1.2cm,yshift=-0.85cm]current page.west)
+      {Alles voor onze events op één plek};
+    \node[anchor=west,text=white!70!afcnavy,font=\small] at ([xshift=1.2cm,yshift=-2.2cm]current page.west)
+      {Wat de tool kan, met voorbeelden \textperiodcentered{} versie 2.0.3 \textperiodcentered{} december 2026};
+  \end{tikzpicture}
+\end{frame}}
+
+% ── Waarom ───────────────────────────────────────────────────────────────────
+\begin{frame}{Waarom een eigen tool?}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      {\bfseries\color{afcgray} Vroeger}\par\medskip
+      \begin{itemize}\setlength\itemsep{0.3em}
+        \item Event-info in Excel en losse documenten
+        \item Inschrijven via TicketTailor of Tally
+        \item Lijsten exporteren, kopiëren, plakken
+        \item Mails één voor één of via een ander programma
+        \item Feedback in nog een ander formulier
+        \item ``Hoeveel kwamen er vorig jaar?'' Zoeken\ldots
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.08\textwidth}
+      \centering\vspace{1.6cm}{\Huge\color{afcorange}$\rightarrow$}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      {\bfseries\color{afcorange} Nu}\par\medskip
+      \begin{itemize}\setlength\itemsep{0.3em}
+        \item Eén tool voor het hele team
+        \item Aanmelden met je \textbf{Microsoft-account}
+        \item Studenten schrijven zich \textbf{rechtstreeks} in
+        \item Mails, tickets en feedback vanuit dezelfde plek
+        \item Cijfers en grafieken worden \textbf{automatisch} gemaakt
+        \item Alles blijft bewaard, jaar na jaar
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ── Overzicht ────────────────────────────────────────────────────────────────
+\begin{frame}{Wat kan de tool allemaal?}
+  \centering
+  \tegel{1}{Dashboard}{Wat komt eraan en wat ontbreekt nog?}\hfill
+  \tegel{2}{Evenementen}{Plannen van idee tot afgerond event}\hfill
+  \tegel{3}{Ticketing}{Inschrijven, tickets, wachtlijst, scannen}\par\medskip
+  \tegel{4}{Mailing}{Persoonlijke mails naar alle deelnemers}\hfill
+  \tegel{5}{Feedback}{Eigen formulieren met korte link}\hfill
+  \tegel{6}{Analyse}{Wie komt er, en wat werkt?}\par\medskip
+  \tegel{7}{QR-codes}{In AFC-stijl, gegarandeerd scanbaar}\hfill
+  \tegel{8}{Website}{Events tonen op afcgent.be}\hfill
+  \tegel{9}{Prullenbak}{Per ongeluk verwijderd? Terugzetten}
+\end{frame}
+
+% =============================================================================
+\sectieslide{DEEL 1}{Plannen}
+
+\begin{frame}{Het dashboard: je startpunt}
+  \begin{columns}[c]
+    \begin{column}{0.36\textwidth}
+      Bij het openen van de tool zie je meteen:
+      \begin{itemize}\setlength\itemsep{0.4em}
+        \item het \textbf{huidige academiejaar}
+        \item de \textbf{komende events}
+        \item wat er per event \textbf{nog ontbreekt}
+      \end{itemize}
+      \bigskip
+      \begin{block}{Voorbeeld}
+        \small ``Case Night'' is over \textbf{4 dagen}, maar heeft nog \textbf{geen locatie} en
+        \textbf{geen spreker}. $\rightarrow$ De tool markeert het als \textcolor{afcorange}{\textbf{dringend}}.
+      \end{block}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \screenshot{dashboard.png}{Dashboard met komende events}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Een event: van idee tot afgerond}
+  \centering
+  \begin{tikzpicture}[
+    st/.style={draw=afcnavy,fill=white,rounded corners=10pt,minimum width=2.6cm,minimum height=1.0cm,line width=1pt,font=\bfseries},
+    arr/.style={-{Stealth[length=3mm]},line width=1.4pt,afcorange},
+    uitleg/.style={text width=2.6cm,align=center,font=\small,text=afcgray}]
+    \node[st] (c) {Concept};
+    \node[st,right=0.9cm of c] (v) {Voorbereid};
+    \node[st,right=0.9cm of v] (a) {Afgerond};
+    \node[st,right=0.9cm of a,fill=afcnavy,text=white] (k) {Compleet};
+    \draw[arr] (c) -- (v); \draw[arr] (v) -- (a); \draw[arr] (a) -- (k);
+    \node[uitleg,below=0.3cm of c] {Titel, datum, locatie, sprekers en teksten invullen};
+    \node[uitleg,below=0.3cm of v] {Alles staat klaar; inschrijvingen lopen};
+    \node[uitleg,below=0.3cm of a] {Het event is voorbij; aanwezigheden aanvullen};
+    \node[uitleg,below=0.3cm of k] {Telt mee in de cijfers en grafieken};
+  \end{tikzpicture}
+
+  \vspace{0.8cm}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Automatische to-do's}
+        \small De tool ziet zelf wat er nog leeg is: ``Locatie invullen'', ``Minstens één spreker
+        toevoegen'', ``Beschrijving voor sociale media schrijven''\ldots
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Wie doet wat?}
+        \small Per event maak je \textbf{rollen} aan (onthaal, catering, foto's\ldots) met een uur en
+        een aantal plaatsen. Teamleden schrijven zich er zelf voor in.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Evenementen: alles over één event samen}
+  \begin{columns}[c]
+    \begin{column}{0.62\textwidth}
+      \screenshot{evenementen.png}{Evenementenoverzicht met event-detail}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}\setlength\itemsep{0.45em}
+        \item Overzicht per status en type (event, workshop, project)
+        \item Praktische info, sprekers en thema's
+        \item Aparte teksten voor de \textbf{website} en \textbf{sociale media}
+        \item Inschrijvingen en feedback koppelen
+        \item Met één schakelaar zichtbaar op \textbf{afcgent.be}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\sectieslide{DEEL 2}{Inschrijven \& tickets}
+
+\begin{frame}{Zo schrijft een student zich in}
+  \centering
+  \begin{tikzpicture}[
+    stap/.style={fill=afcpaper,rounded corners=6pt,minimum width=3.15cm,minimum height=2.9cm,text width=2.95cm,align=center},
+    nr/.style={fill=afcorange,text=white,circle,font=\bfseries,minimum size=0.8cm},
+    arr/.style={-{Stealth[length=3mm]},line width=1.4pt,afcorange}]
+    \foreach \i/\t/\d in {
+      0/Event kiezen/{Op de website of via een QR-code op een affiche},
+      1/Formulier invullen/{Naam, e-mail, gsm, eetvoorkeur en eventueel een CV},
+      2/Ticket ontvangen/{Een persoonlijke pagina met een QR-code},
+      3/Binnenkomen/{De QR-code wordt aan de deur gescand}} {
+      \node[stap] (s\i) at (\i*3.6,0) {\\[0.55cm]{\bfseries \t}\\[4pt]{\small\color{afcgray}\d}};
+      \node[nr] at (s\i.north) {\the\numexpr\i+1\relax};
+    }
+    \foreach \i/\j in {0/1,1/2,2/3} \draw[arr] (s\i.east) -- (s\j.west);
+  \end{tikzpicture}
+
+  \vspace{0.7cm}
+  {\small Geen account nodig voor de student. Kan je toch niet komen? Via de link bij je ticket
+  schrijf je je met één klik uit, en komt je plaats vrij.}
+\end{frame}
+
+\begin{frame}{Wat de student ziet}
+  \begin{columns}[T]
+    \begin{column}{0.57\textwidth}
+      \centering\screenshot{publiek-event.png}{Publieke eventpagina met inschrijfformulier}\\[2pt]
+      {\scriptsize\color{afcgray}De eventpagina met het inschrijfformulier}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \centering\screenshot{ticket.png}{Persoonlijk ticket met QR-code}\\[2pt]
+      {\scriptsize\color{afcgray}Het persoonlijke ticket}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Volzet? Geen probleem}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Wachtlijst}
+        \small Is het event vol, dan kan je je nog op de \textbf{wachtlijst} zetten.
+        Valt er iemand weg? Met één klik zet het team iemand van de wachtlijst bij de deelnemers.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{CV verplicht of niet}
+        \small Per event kies je of een \textbf{CV} (PDF) verplicht is, bv.\ voor een bedrijfsbezoek.
+        CV's zijn \textbf{enkel zichtbaar voor het team}.
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.6cm}
+  \begin{block}{Altijd eerlijk}
+    \small Twee mensen tegelijk voor de laatste plaats? Maar één van hen krijgt ze.
+    Dubbele inschrijvingen met hetzelfde e-mailadres worden tegengehouden.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Aan de deur: scannen met je gsm}
+  \begin{columns}[c]
+    \begin{column}{0.4\textwidth}
+      \screenshot{scanner.png}{Check-in-scanner op een gsm}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \begin{enumerate}\setlength\itemsep{0.6em}
+        \item Open \textbf{Ticketing} op je gsm en start de scanner
+        \item Richt de camera op het ticket van de student
+        \item Je ziet meteen:
+          \begin{itemize}
+            \item[\textcolor{green!50!black}{\checkmark}] \textbf{Welkom!} + naam en eetvoorkeur
+            \item[\textcolor{afcorange}{!}] \textbf{Al ingecheckt} (ticket al gebruikt)
+            \item[\textcolor{red!70!black}{$\times$}] Geannuleerd of op de wachtlijst
+          \end{itemize}
+        \item Geen ticket bij? Zoek op e-mailadres.
+      \end{enumerate}
+      \medskip
+      {\small\color{afcgray}De aanwezigheden komen zo meteen in de cijfers terecht.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Ticketing in de tool}
+  \begin{columns}[c]
+    \begin{column}{0.64\textwidth}
+      \screenshot{ticketing-admin.png}{Ticketingoverzicht voor het team}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \begin{itemize}\setlength\itemsep{0.45em}
+        \item Inschrijvingen \textbf{openen of sluiten}
+        \item Openings- en sluitingsmoment instellen
+        \item Deelnemerslijst bekijken en filteren
+        \item CV's openen
+        \item Lijst \textbf{exporteren} naar Excel (CSV)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\sectieslide{DEEL 3}{Communiceren}
+
+\begin{frame}{Mailing: één mail, iedereen persoonlijk}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      Je schrijft de mail één keer. De tool vult per persoon de juiste gegevens in.
+      \medskip
+
+      \begin{tikzpicture}
+        \node[fill=afcpaper,rounded corners=4pt,text width=5.9cm,inner sep=7pt,font=\small,align=left] (a)
+          {Hallo \textcolor{afcorange}{\texttt{\{\{voornaam\}\}}},\\[3pt]
+           Tot op \textcolor{afcorange}{\texttt{\{\{datum\}\}}} in \textcolor{afcorange}{\texttt{\{\{locatie\}\}}}!\\
+           Je ticket: \textcolor{afcorange}{\texttt{\{\{ticket\_link\}\}}}};
+        \node[below=0.35cm of a,fill=afcnavy,text=white,rounded corners=4pt,text width=5.9cm,inner sep=7pt,font=\small,align=left] (b)
+          {Hallo \textbf{Sarah},\\[3pt]
+           Tot op \textbf{dinsdag 24 februari} in \textbf{Het Pand}!\\
+           Je ticket: \underline{tool.afcgent.be/ticket/\ldots}};
+        \draw[-{Stealth[length=3mm]},line width=1.4pt,afcorange] (a.south) -- (b.north);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \screenshot{mailing.png}{Mailing-scherm met editor en voorbeeld}
+    \end{column}
+  \end{columns}
+  \medskip
+  {\small Kies het event en de groep (\textbf{deelnemers} of \textbf{wachtlijst}), stuur eerst een
+  \textbf{testmail naar jezelf}, en verstuur. Elke verzonden mail wordt bijgehouden.}
+\end{frame}
+
+\begin{frame}{Feedback: eigen formulieren, korte link}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \screenshot{feedback-editor.png}{Feedbackformulier opbouwen}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{itemize}\setlength\itemsep{0.45em}
+        \item Stel zelf je vragen samen: \textbf{sterren}, \textbf{score op 10}, meerkeuze, open vraag\ldots
+        \item Je krijgt een korte link, bv.\\ \texttt{\small tool.afcgent.be/f/case-night}
+        \item Zet die als \textbf{QR-code} op de laatste slide van het event
+        \item Stelt automatisch op het afgesproken moment dicht
+        \item Antwoorden per vraag bekijken in de tool
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{QR-codes in AFC-stijl}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \screenshot{qr.png}{QR-generator}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      Maak een QR-code voor:
+      \begin{itemize}
+        \item een \textbf{link}, \textbf{telefoonnummer} of \textbf{e-mail}
+        \item de \textbf{inschrijfpagina} van een event
+        \item een \textbf{feedbackformulier}
+      \end{itemize}
+      \medskip
+      \begin{block}{Altijd scanbaar}
+        \small Met logo, kleuren en ronde hoekjes, maar de tool \textbf{test elke code zelf}. Is ze niet
+        goed leesbaar, dan past de tool de code aan en zegt je in gewone taal wat er veranderde.
+        Je krijgt er ook bij hoe groot je ze minstens moet afdrukken.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\sectieslide{DEEL 4}{Leren uit onze cijfers}
+
+\begin{frame}{Analyse: vragen die de tool voor je beantwoordt}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \screenshot{analyse.png}{Analysepagina met grafieken}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}\setlength\itemsep{0.5em}
+        \item Hoeveel ingeschrevenen kwamen \textbf{effectief}?
+        \item Uit welke \textbf{faculteiten} en \textbf{studiejaren} komen ze?
+        \item Hoe vonden ze ons: Instagram, vrienden, affiche\ldots?
+        \item Wie komt \textbf{terug} naar meerdere events?
+        \item Hoeveel dagen op voorhand schrijven mensen zich in?
+        \item Doen we het beter dan \textbf{vorig jaar}?
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Voorbeeld: de ``succesmeter'' van een event}
+  Elk afgerond event krijgt een score op \textbf{100}, opgebouwd uit drie dingen:
+  \bigskip
+
+  \centering
+  \begin{tikzpicture}
+    \fill[afcnavy]  (0,0) rectangle (6.8,0.9);
+    \fill[afcorange] (6.8,0) rectangle (10.88,0.9);
+    \fill[afcgray!60] (10.88,0) rectangle (13.6,0.9);
+    \node[text=white,font=\bfseries] at (3.4,0.45) {50\% opkomst};
+    \node[text=white,font=\bfseries] at (8.84,0.45) {30\% bezetting};
+    \node[text=white,font=\bfseries\small] at (12.24,0.45) {20\% populair};
+    \node[font=\scriptsize,text=afcgray,text width=6cm,align=center] at (3.4,-0.5) {Hoeveel ingeschrevenen kwamen echt?};
+    \node[font=\scriptsize,text=afcgray,text width=3.8cm,align=center] at (8.84,-0.5) {Hoe vol zat de zaal?};
+    \node[font=\scriptsize,text=afcgray,text width=2.6cm,align=center] at (12.24,-0.5) {Vergeleken met ons grootste event};
+  \end{tikzpicture}
+  \bigskip
+
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Voorbeeld}
+        \small 60 inschrijvingen voor 60 plaatsen, 45 kwamen opdagen, ons grootste event had 80
+        inschrijvingen:\\[3pt]
+        $0{,}5 \times 75 + 0{,}3 \times 100 + 0{,}2 \times 75 = \mathbf{83}$ \quad $\rightarrow$ \textcolor{afcorange}{\textbf{uitstekend}}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{En de tool geeft tips}
+        \small ``Slechts 45\% kwam opdagen. Overweeg een herinneringsmail.''\\[3pt]
+        ``De zalen zitten gemiddeld 92\% vol. Overweeg een grotere locatie.''
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\sectieslide{DEEL 5}{Website \& veiligheid}
+
+\begin{frame}{Onze events op afcgent.be}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \screenshot{embed.png}{Overzicht van events voor de website}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}\setlength\itemsep{0.5em}
+        \item Drie overzichten: \textbf{events}, \textbf{workshops} en \textbf{projecten}
+        \item Bedoeld om op onze website te tonen
+        \item Per event kies je met één schakelaar of het verschijnt, met een eigen banner
+        \item Is de inschrijving open? Dan staat er meteen een knop bij
+      \end{itemize}
+      \medskip
+      {\small\color{afcgray}De koppeling met de website wordt nog afgewerkt.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Veilig en zorgvuldig met gegevens}
+  \begin{columns}[T]
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Enkel het team}
+        \small Het beheergedeelte opent enkel na aanmelden met een \textbf{Microsoft-account}.
+        Geen extra wachtwoorden.
+      \end{block}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Persoonlijke tickets}
+        \small Elk ticket heeft een unieke, onraadbare link. Enkel wie die link heeft, kan het ticket
+        zien of annuleren.
+      \end{block}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{block}{CV's afgeschermd}
+        \small CV's staan in een afgesloten opslag en zijn enkel voor het team leesbaar.
+      \end{block}
+    \end{column}
+  \end{columns}
+  \bigskip
+  \begin{columns}[T]
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Niets kwijt}
+        \small Verwijderde events en jaren gaan eerst naar de \textbf{prullenbak} en kunnen terug.
+      \end{block}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Controlepagina}
+        \small Werkt er iets niet? De \textbf{debugpagina} test met één klik of alle verbindingen in orde zijn.
+      \end{block}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Afspraak}
+        \small Gebruik e-mailadressen en CV's enkel voor AFC-doeleinden waarvoor de student toestemming gaf.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\begin{frame}{Een event in de tool, van begin tot eind}
+  \centering
+  \begin{tikzpicture}[
+    mijl/.style={circle,fill=afcorange,minimum size=0.42cm,inner sep=0pt},
+    wanneer/.style={font=\small\bfseries,text=afcnavy,align=center},
+    wat/.style={font=\scriptsize,text=afcgray,text width=2.4cm,align=center}]
+    \draw[line width=3pt,afcnavy] (0,0) -- (13,0);
+    \foreach \x/\w/\t in {
+      0.9/{6 weken\\voordien}/{Event aanmaken, sprekers en locatie invullen},
+      3.7/{4 weken\\voordien}/{Ticketing openen, QR-code op de affiche},
+      6.5/{1 week\\voordien}/{Praktische mail naar alle deelnemers; wachtlijst opvolgen},
+      9.3/{De dag\\zelf}/{Tickets scannen aan de deur, QR naar feedback},
+      12.1/{Nadien}/{Status op compleet; feedback en cijfers bekijken}} {
+      \node[mijl] at (\x,0) {};
+      \node[wanneer,above=0.35cm] at (\x,0) {\w};
+      \node[wat,below=0.35cm] at (\x,0) {\t};
+    }
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Wat komt er nog?}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\setlength\itemsep{0.7em}
+        \item \textbf{Automatische mails}: bevestiging met ticket, herinnering de dag ervoor
+        \item De event-overzichten echt \textbf{op afcgent.be}
+        \item Oude feedback en nieuwe formulieren samen in de \textbf{analyse}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\setlength\itemsep{0.7em}
+        \item \textbf{Materiaal en voorraad} per event bijhouden
+        \item \textbf{Rollen en rechten} binnen het team
+        \item Jouw idee? Laat het ons weten!
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ── Slot ─────────────────────────────────────────────────────────────────────
+{\setbeamercolor{background canvas}{bg=afcnavy}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[afcorange] ([yshift=1.6cm]current page.south west) rectangle ([yshift=1.75cm]current page.south east);
+    \node[anchor=west,text=white,font=\fontsize{44}{50}\selectfont\bfseries] at ([xshift=1.2cm,yshift=0.4cm]current page.west) {Vragen?};
+    \node[anchor=west,text=white!75!afcnavy,font=\large] at ([xshift=1.2cm,yshift=-0.8cm]current page.west)
+      {Probeer het zelf: meld je aan met je Microsoft-account.};
+  \end{tikzpicture}
+\end{frame}}
+
+\end{document}
