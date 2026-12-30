@@ -48,6 +48,7 @@ import {
   computeKPIs,
   computeFacultyDistribution,
   computeHowFoundDistribution,
+  computeInstitutionDistribution,
   computeStudyYearDistribution,
   computeSourceDistribution,
   computeEventCheckInRates,
@@ -104,6 +105,7 @@ export default function DataAnalysePage() {
   // ── Computed data ─────────────────────────────────────────────────────────
   const kpis             = useMemo(() => computeKPIs(filteredEvents), [filteredEvents]);
   const facultyData      = useMemo(() => computeFacultyDistribution(filteredEvents, 10), [filteredEvents]);
+  const institutionData  = useMemo(() => computeInstitutionDistribution(filteredEvents), [filteredEvents]);
   const howFoundData     = useMemo(() => computeHowFoundDistribution(filteredEvents), [filteredEvents]);
   const studyYearData    = useMemo(() => computeStudyYearDistribution(filteredEvents), [filteredEvents]);
   const sourceData       = useMemo(() => computeSourceDistribution(filteredEvents), [filteredEvents]);
@@ -119,10 +121,7 @@ export default function DataAnalysePage() {
   const successScores    = useMemo(() => computeEventSuccessScores(filteredEvents), [filteredEvents]);
   const channelData      = useMemo(() => computeChannelEffectiveness(filteredEvents), [filteredEvents]);
   const daysBeforeData   = useMemo(() => computeDaysBeforeDistribution(filteredEvents), [filteredEvents]);
-  console.log("daysbefore");
-  
-  console.log(daysBeforeData);
-  
+
   const hasData = !loading && filteredEvents.length > 0;
   const hasNoEvents = !loading && !error && allEvents.length === 0;
   const hasNoFilteredEvents = !loading && !error && allEvents.length > 0 && filteredEvents.length === 0;
@@ -314,7 +313,7 @@ export default function DataAnalysePage() {
                 <ChartCard
                   title="Evenement prestaties"
                   subtitle="Check-in rate en successcore per evenement"
-                  badge={`${events.length} events`}
+                  badge={`${filteredEvents.length} events`}
                 >
                   <EventSuccessScoreChart data={successScores} />
                 </ChartCard>
@@ -336,6 +335,17 @@ export default function DataAnalysePage() {
                 >
                   <StudyYearChart data={studyYearData.filter(d => d.label !== 'Onbekend')} />
                 </ChartCard>
+
+                {/* Pas ingevuld bij inschrijvingen vanaf v2.0.5 */}
+                {institutionData.length > 0 && (
+                  <ChartCard
+                    title="Onderwijsinstellingen"
+                    subtitle="Aan welke instelling deelnemers studeren"
+                    badge={`${institutionData.reduce((s, d) => s + d.count, 0)} antwoorden`}
+                  >
+                    <FacultyChart data={institutionData} />
+                  </ChartCard>
+                )}
 
                 {/* Faculty + Email domains side by side */}
                 <div className="grid gap-4 lg:grid-cols-2">
@@ -388,8 +398,8 @@ export default function DataAnalysePage() {
                 {/* Loyalty */}
                 <ChartCard
                   title="Loyaliteit & superfans"
-                  subtitle="Hoeveel evenementen bezocht elke persoon?"
-                  badge={`${loyaltyData.totalUnique} bezoekers`}
+                  subtitle="Voor hoeveel evenementen schreef elke persoon zich in?"
+                  badge={`${loyaltyData.totalUnique} personen`}
                 >
                   <LoyaltyChart data={loyaltyData} />
                 </ChartCard>
@@ -398,7 +408,7 @@ export default function DataAnalysePage() {
                 <ChartCard
                   title="Check-in rate per evenement"
                   subtitle="Percentage ingeschreven deelnemers dat effectief aanwezig was"
-                  badge={`${events.length} events`}
+                  badge={`${filteredEvents.length} events`}
                 >
                   <CheckInRateChart data={checkInData} />
                 </ChartCard>

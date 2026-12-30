@@ -2,9 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import {
-  Calendar, MapPin, Users, Clock, User, Package, Star,
-  MessageSquare, Euro, TrendingUp, TrendingDown, CheckCircle2,
-  XCircle, UserCheck, Archive,
+  Calendar, MapPin, Users, Clock, User, Star,
+  MessageSquare, Euro, TrendingUp, TrendingDown,
 } from 'lucide-react';
 import type { Event } from '../../../types/event';
 import { format } from 'date-fns';
@@ -56,7 +55,7 @@ const ScoreBar = ({ score, max = 5 }: { score: number; max?: number }) => (
     <span className="text-sm font-black text-[#041c3a] w-8 text-right">{score}</span>
   </div>
 );
-function formatTijd(tijd: string | null): string {
+function formatTijd(tijd: string | null | undefined): string {
   if (!tijd) return '';
   return tijd.slice(0, 5); // "14:00:00" -> "14:00"
 }

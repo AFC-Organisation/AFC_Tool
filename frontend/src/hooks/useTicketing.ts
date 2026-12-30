@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { parseAudience, type AudienceInput } from '@/lib/audience';
 import { FOOD_OPTIONS } from '@/lib/food';
 import {
   isEventAcceptingRegistrations,
@@ -203,6 +204,7 @@ export type RegisterInput = {
   phone: string;
   foodPreference: string;
   extraInfo: string;
+  audience: AudienceInput;
   cvFile?: File | null;
   /** When true, allow signup onto waitlist if sold out (server still enforces). */
   allowWaitlist?: boolean;
@@ -251,6 +253,8 @@ export async function registerForEvent(
   if (foodPreference === 'andere' && extraInfo.length < 2) {
     throw new Error('Vul bij Extra info toe wat je bedoelt met ‘Andere’.');
   }
+
+  const audience = parseAudience(input.audience);
 
   const event = await fetchEventBySlug(input.eventSlug);
   if (!event || !isEventAcceptingRegistrations(event)) {
@@ -311,6 +315,11 @@ export async function registerForEvent(
     p_cv_original_name: cvOriginalName,
     p_cv_path: cvPath,
     p_ticket_token: token,
+    p_instelling: audience.instelling,
+    p_faculteit: audience.faculteit,
+    p_study_program: audience.opleiding,
+    p_studiejaar: audience.studiejaar,
+    p_hoe_gevonden: audience.kanaal,
   });
 
   if (!error && data) {

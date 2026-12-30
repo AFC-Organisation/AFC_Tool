@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { MapPin, Users, ArrowRight, CalendarDays, ExternalLink } from 'lucide-react';
-import { data, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { isActiveRegistration } from '@/lib/registrations';
 import type { EventWithCount } from '@/types';
 import { StatusBadge } from '@/components/ui/badges';
 import { TypeBadge } from '@/components/ui/badges';
@@ -42,12 +43,17 @@ export function RecentEvents() {
     async function fetchEvents() {
       const { data } = await supabase
         .from('events')
-        .select('*')
+        .select('*, registrations(id, cancelled_at, is_waitlisted)')
         .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(8);
 
-      setEvents((data as EventWithCount[]) ?? []);
+      setEvents(
+        (data ?? []).map((e) => ({
+          ...e,
+          registratie_aantal: (e.registrations ?? []).filter(isActiveRegistration).length,
+        })) as EventWithCount[],
+      );
       setLoading(false);
     }
 

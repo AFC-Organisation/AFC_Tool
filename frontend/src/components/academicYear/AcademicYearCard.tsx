@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Flame, MoreHorizontal, CheckCheck, Search, MapPin, Users, Clock, Trash2, Download } from 'lucide-react';
+import { ChevronDown, ChevronRight, Flame, MoreHorizontal, CheckCheck, MapPin, Users, Clock, Trash2, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { AcademicYearStatsBar } from './AcademicYearStatsBar';
-import type { AcademicYearWithEvents, EventWithRegistrations } from '../types/academiejaar';
+import type { AcademicYearWithEvents, EventWithRegistrations } from '@/types/academiejaar';
 
 interface AcademicYearCardProps {
   year: AcademicYearWithEvents;
@@ -33,17 +33,6 @@ interface AcademicYearCardProps {
 // Academiejaar loopt vast van september (8) t/m mei (4), kalenderjaar-onafhankelijk
 const MONTH_ORDER = [8, 9, 10, 11, 0, 1, 2, 3, 4]; // sep, okt, nov, dec, jan, feb, mrt, apr, mei
 const MONTH_LABELS = ['Sep', 'Okt', 'Nov', 'Dec', 'Jan', 'Feb', 'Mrt', 'Apr', 'Mei'];
-
-const STATUS_FILTERS = [
-  { key: 'all', label: 'Alle' },
-  { key: 'upcoming', label: 'Aankomend' },
-  { key: 'concept', label: 'Concept' },
-  { key: 'gepubliceerd', label: 'Gepubliceerd' },
-  { key: 'afgerond', label: 'Afgerond' },
-  { key: 'geannuleerd', label: 'Geannuleerd' },
-] as const;
-
-type StatusFilter = (typeof STATUS_FILTERS)[number]['key'];
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
   concept:      { bg: 'bg-slate-100',  text: 'text-slate-500',   dot: 'bg-slate-400' },
@@ -119,7 +108,6 @@ function CompactEventCard({ event, onView }: { event: EventWithRegistrations; on
 
 export function AcademicYearCard({ year, defaultOpen = false, onSetCurrent, onViewEvent, onDelete, onExportEmails }: AcademicYearCardProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const [search, setSearch] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
 

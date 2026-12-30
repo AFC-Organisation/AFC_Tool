@@ -3,6 +3,72 @@
 
 import type { AnalyticsEvent } from '../hooks/useAnalytics';
 import type { Registration } from '../types/event';
+import {
+  answerKey,
+  channelLabel,
+  facultyLabel,
+  institutionLabel,
+  programLabel,
+  studyYearLabel,
+} from './audience';
+import { brusselsParts, daysBeforeEvent, registrationMoment } from './registrations';
+
+/** Aantal verschillende events per e-mailadres (dubbele rijen binnen één event tellen één keer). */
+function countEventsPerEmail(
+  events: AnalyticsEvent[],
+  include: (reg: Registration) => boolean = () => true,
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const ev of events) {
+    const emails = new Set<string>();
+    for (const reg of ev.registrations ?? []) {
+      const email = reg.email?.toLowerCase().trim();
+      if (email && include(reg)) emails.add(email);
+    }
+    for (const email of emails) counts[email] = (counts[email] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * Groepeert inschrijvingen per antwoord. Schrijfwijzen die enkel verschillen in
+ * hoofdletters, accenten of leestekens horen samen; de vaakst gebruikte wordt het label.
+ */
+function groupByAnswer(
+  events: AnalyticsEvent[],
+  getLabel: (reg: Registration) => string,
+): { label: string; regs: Registration[] }[] {
+  const groups = new Map<string, { spellings: Map<string, number>; regs: Registration[] }>();
+  for (const reg of events.flatMap((e) => e.registrations ?? [])) {
+    const label = getLabel(reg);
+    const key = answerKey(label);
+    if (!key) continue;
+    const group = groups.get(key) ?? { spellings: new Map<string, number>(), regs: [] };
+    group.spellings.set(label, (group.spellings.get(label) ?? 0) + 1);
+    group.regs.push(reg);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map(({ spellings, regs }) => ({
+      label: [...spellings].sort((a, b) => b[1] - a[1])[0][0],
+      regs,
+    }))
+    .sort((a, b) => b.regs.length - a.regs.length);
+}
+
+/** Verdeling over de ingevulde antwoorden; lege waarden tellen niet mee in het percentage. */
+function distribution(
+  events: AnalyticsEvent[],
+  getLabel: (reg: Registration) => string,
+): DistributionItem[] {
+  const groups = groupByAnswer(events, getLabel);
+  const total = groups.reduce((sum, g) => sum + g.regs.length, 0);
+  return groups.map(({ label, regs }) => ({
+    label,
+    count: regs.length,
+    percentage: Math.round((regs.length / total) * 100),
+  }));
+}
 
 // ─── Loyalty / Event Count Distribution ───────────────────────────────────────
 
@@ -26,13 +92,12 @@ export function computeLoyaltyData(events: AnalyticsEvent[]): LoyaltyData {
   const allRegs = events.flatMap((e) => e.registrations ?? []);
 
   // Group by email
-  const emailToCount: Record<string, number> = {};
+  const emailToCount = countEventsPerEmail(events);
   const emailToName: Record<string, string> = {};
 
   for (const reg of allRegs) {
     if (!reg.email) continue;
     const email = reg.email.toLowerCase().trim();
-    emailToCount[email] = (emailToCount[email] ?? 0) + 1;
     if (!emailToName[email] && reg.naam) {
       emailToName[email] = reg.naam;
     }
@@ -82,9 +147,12 @@ export function computeLoyaltyData(events: AnalyticsEvent[]): LoyaltyData {
 export interface TimingData {
   byHourOfDay: { hour: number; label: string; count: number }[];
   byDayOfWeek: { day: number; label: string; count: number }[];
-  byDaysBeforeEvent: { bucket: string; count: number }[];
-  peakHour: number;
-  peakDay: string;
+  byDaysBeforeEvent: { label: string; count: number }[];
+  /** null zolang van geen enkele inschrijving het tijdstip bekend is */
+  peakHour: number | null;
+  peakDay: string | null;
+  totalCount: number;          // alle inschrijvingen
+  withTimeCount: number;       // waarvan het exacte tijdstip bekend is
   lastMinuteCount: number;     // registered ≤ 1 day before
   lastMinutePct: number;
   sameWeekCount: number;
@@ -92,37 +160,23 @@ export interface TimingData {
   earlyBirdPct: number;
 }
 export interface DaysBeforeBucket {
-  daysBefore: number | string; // number, or '14+' for overflow bucket
+  daysBefore: number | string; // getal, of '22+' voor alles daarboven
   count: number;
 }
 
-function toDateOnly(dateInput: string): Date {
-  const d = new Date(dateInput);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
-export function computeDaysBeforeDistribution(events: EventData[]): DaysBeforeBucket[] {
+export function computeDaysBeforeDistribution(events: AnalyticsEvent[]): DaysBeforeBucket[] {
   const buckets = new Map<number, number>();
   const OVERFLOW_THRESHOLD = 21;
 
-  events.forEach((event) => {
-    if (!event.event_datum) return;
-    const eventDateOnly = toDateOnly(event.event_datum);
+  for (const event of events) {
+    for (const reg of event.registrations ?? []) {
+      const daysBefore = daysBeforeEvent(reg, event.event_datum);
+      if (daysBefore === null || daysBefore < 0) continue;
 
-    (event.registrations ?? []).forEach((reg) => {
-      const submittedAt = reg.ingediend_op ?? reg.ingeschreven_op;
-      if (!submittedAt) return;
-
-      const regDateOnly = toDateOnly(submittedAt);
-      const diffMs = eventDateOnly.getTime() - regDateOnly.getTime();
-      const daysBefore = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
-      if (daysBefore < 0) return;
-
-      const key = daysBefore > OVERFLOW_THRESHOLD ? OVERFLOW_THRESHOLD + 1 : daysBefore;
+      const key = Math.min(daysBefore, OVERFLOW_THRESHOLD + 1);
       buckets.set(key, (buckets.get(key) ?? 0) + 1);
-    });
-  });
+    }
+  }
 
   // Fill in every day from 0 to OVERFLOW_THRESHOLD, even if count is 0
   const result: DaysBeforeBucket[] = [];
@@ -131,38 +185,27 @@ export function computeDaysBeforeDistribution(events: EventData[]): DaysBeforeBu
   }
   // Overflow bucket (only include if it has data, or always — your call)
   result.push({
-    daysBefore: `${OVERFLOW_THRESHOLD}+`,
+    daysBefore: `${OVERFLOW_THRESHOLD + 1}+`,
     count: buckets.get(OVERFLOW_THRESHOLD + 1) ?? 0,
   });
 
   return result;
 }
-// Helper: parse timestamptz string of number correct
-function parseTs(ts: string | number | null | undefined): Date | null {
-  if (!ts) return null;
-  // Getal = Unix seconds (TicketTailor API)
-  if (typeof ts === 'number') {
-    const d = new Date(ts < 1e10 ? ts * 1000 : ts);
-    return isNaN(d.getTime()) ? null : d;
-  }
-  // "2024-11-10 13:48:55+00" → vervang spatie door T zodat alle browsers correct parsen
-  const normalized = ts.replace(' ', 'T');
-  const d = new Date(normalized);
-  return isNaN(d.getTime()) ? null : d;
-}
-
 export function computeTimingData(events: AnalyticsEvent[]): TimingData {
   const allRegs = events.flatMap((e) => e.registrations ?? []);
 
   const hourCounts = Array(24).fill(0);
   const dayCounts = Array(7).fill(0);
+  let withTimeCount = 0;
   const dayLabels = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
 
   for (const reg of allRegs) {
-    const d = parseTs(reg.ingediend_op); // ← enkel dit veld, correct geparsed
-    if (!d) continue;
-    hourCounts[d.getHours()]++;
-    dayCounts[d.getDay()]++;
+    const moment = registrationMoment(reg);
+    if (!moment) continue;
+    const { hour, weekday } = brusselsParts(moment);
+    hourCounts[hour]++;
+    dayCounts[weekday]++;
+    withTimeCount++;
   }
 
   const byHourOfDay = hourCounts.map((count, hour) => ({
@@ -177,9 +220,9 @@ export function computeTimingData(events: AnalyticsEvent[]): TimingData {
     count,
   }));
 
-  const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
-  const peakDayIdx = dayCounts.indexOf(Math.max(...dayCounts));
-  const peakDay = dayLabels[peakDayIdx];
+  // Zonder tijdstippen is er geen piek (anders zou dit "0u" en "Zondag" worden).
+  const peakHour = withTimeCount > 0 ? hourCounts.indexOf(Math.max(...hourCounts)) : null;
+  const peakDay = withTimeCount > 0 ? dayLabels[dayCounts.indexOf(Math.max(...dayCounts))] : null;
 
   // Days-before buckets
   const bucketDef = [
@@ -194,13 +237,9 @@ export function computeTimingData(events: AnalyticsEvent[]): TimingData {
 
   const daysBeforeValues: number[] = [];
   for (const ev of events) {
-    if (!ev.event_datum) continue;
-    const evDate = new Date(ev.event_datum);
     for (const reg of ev.registrations ?? []) {
-      const regDate = parseTs(reg.ingediend_op); // ← enkel ingediend_op
-      if (!regDate) continue;
-      const diff = Math.round((evDate.getTime() - regDate.getTime()) / (1000 * 60 * 60 * 24));
-      if (diff >= 0) daysBeforeValues.push(diff);
+      const diff = daysBeforeEvent(reg, ev.event_datum);
+      if (diff !== null && diff >= 0) daysBeforeValues.push(diff);
     }
   }
 
@@ -221,6 +260,8 @@ export function computeTimingData(events: AnalyticsEvent[]): TimingData {
     byDaysBeforeEvent,
     peakHour,
     peakDay,
+    totalCount: allRegs.length,
+    withTimeCount,
     lastMinuteCount,
     lastMinutePct,
     sameWeekCount,
@@ -264,12 +305,7 @@ export function computeUniqueAttendeesData(events: AnalyticsEvent[]): UniqueAtte
   const allRegs = events.flatMap((e) => e.registrations ?? []);
   const totalRegistrations = allRegs.length;
 
-  const emailCounts: Record<string, number> = {};
-  for (const reg of allRegs) {
-    if (!reg.email) continue;
-    const e = reg.email.toLowerCase().trim();
-    emailCounts[e] = (emailCounts[e] ?? 0) + 1;
-  }
+  const emailCounts = countEventsPerEmail(events);
 
   const totalUnique = Object.keys(emailCounts).length;
   const returningRegs = Object.values(emailCounts).filter((c) => c > 1).reduce((sum, c) => sum + c - 1, 0);
@@ -299,7 +335,6 @@ export interface FunFact {
 
 export function computeFunFacts(events: AnalyticsEvent[], loyaltyData: LoyaltyData, timingData: TimingData): FunFact[] {
   const facts: FunFact[] = [];
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
 
   // Most loyal person
   if (loyaltyData.superfans.length > 0) {
@@ -309,33 +344,33 @@ export function computeFunFacts(events: AnalyticsEvent[], loyaltyData: LoyaltyDa
       emoji: '🏆',
       title: 'Grootste superfan',
       value: top.name || top.email,
-      detail: `was aanwezig bij ${top.eventCount} van de ${events.length} evenementen`,
+      detail: `schreef zich in voor ${top.eventCount} van de ${events.length} evenementen`,
       color: 'orange',
     });
   }
 
-  // Peak registration hour
-  const hourLabel = timingData.peakHour < 12 ? `${timingData.peakHour}u 's ochtends` :
-                    timingData.peakHour < 18 ? `${timingData.peakHour}u 's middags` :
-                    `${timingData.peakHour}u 's avonds`;
-  facts.push({
-    id: 'peak-hour',
-    emoji: '🕐',
-    title: 'Populairste inschrijfmoment',
-    value: hourLabel,
-    detail: `De meeste mensen schrijven zich in om ${timingData.peakHour}u`,
-    color: 'blue',
-  });
-
-  // Peak day
-  facts.push({
-    id: 'peak-day',
-    emoji: '📅',
-    title: 'Populairste inschrijfdag',
-    value: timingData.peakDay,
-    detail: `Op ${timingData.peakDay} zijn de meeste inschrijvingen binnengekomen`,
-    color: 'green',
-  });
+  // Piekmoment: enkel als er tijdstippen bekend zijn
+  const { peakHour, peakDay } = timingData;
+  if (peakHour !== null && peakDay !== null) {
+    const dayPart =
+      peakHour < 6 ? "'s nachts" : peakHour < 12 ? "'s ochtends" : peakHour < 18 ? "'s middags" : "'s avonds";
+    facts.push({
+      id: 'peak-hour',
+      emoji: '🕐',
+      title: 'Populairste inschrijfmoment',
+      value: `${peakHour}u ${dayPart}`,
+      detail: `De meeste mensen schrijven zich in tussen ${peakHour}u en ${peakHour + 1}u`,
+      color: 'blue',
+    });
+    facts.push({
+      id: 'peak-day',
+      emoji: '📅',
+      title: 'Populairste inschrijfdag',
+      value: peakDay,
+      detail: `Op ${peakDay.toLowerCase()} zijn de meeste inschrijvingen binnengekomen`,
+      color: 'green',
+    });
+  }
 
   // Last minute people
   if (timingData.lastMinuteCount > 0) {
@@ -362,19 +397,14 @@ export function computeFunFacts(events: AnalyticsEvent[], loyaltyData: LoyaltyDa
   }
 
   // Most popular study program
-  const studyCounts: Record<string, number> = {};
-  for (const reg of allRegs) {
-    const s = (reg as any).study_program?.trim();
-    if (s) studyCounts[s] = (studyCounts[s] ?? 0) + 1;
-  }
-  const topStudy = Object.entries(studyCounts).sort((a, b) => b[1] - a[1])[0];
+  const topStudy = computeStudyProgramDistribution(events, 1)[0];
   if (topStudy) {
     facts.push({
       id: 'top-study',
       emoji: '📚',
       title: 'Populairste opleiding',
-      value: topStudy[0].length > 30 ? topStudy[0].slice(0, 27) + '…' : topStudy[0],
-      detail: `${topStudy[1]} inschrijvingen vanuit deze richting`,
+      value: topStudy.label.length > 30 ? topStudy.label.slice(0, 27) + '…' : topStudy.label,
+      detail: `${topStudy.count} inschrijvingen vanuit deze richting`,
       color: 'purple',
     });
   }
@@ -449,46 +479,21 @@ export function computeFacultyDistribution(
   events: AnalyticsEvent[],
   topN = 10
 ): DistributionItem[] {
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-  const counts: Record<string, number> = {};
+  return distribution(events, (r) => facultyLabel(r.faculteit, r.instelling)).slice(0, topN);
+}
 
-  for (const reg of allRegs) {
-    const key =
-      reg.faculteit?.trim() || 'Onbekend';
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-
-  const total = allRegs.length;
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, topN)
-    .map(([label, count]) => ({
-      label,
-      count,
-      percentage: total > 0 ? Math.round((count / total) * 100) : 0,
-    }));
+export function computeInstitutionDistribution(
+  events: AnalyticsEvent[],
+  topN = 10
+): DistributionItem[] {
+  return distribution(events, (r) => institutionLabel(r.instelling)).slice(0, topN);
 }
 
 
 export function computeHowFoundDistribution(
   events: AnalyticsEvent[]
 ): DistributionItem[] {
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-  const counts: Record<string, number> = {};
-
-  for (const reg of allRegs) {
-    const key = reg.hoe_gevonden?.trim() || 'Onbekend';
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-
-  const total = allRegs.length;
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, count]) => ({
-      label,
-      count,
-      percentage: total > 0 ? Math.round((count / total) * 100) : 0,
-    }));
+  return distribution(events, (r) => channelLabel(r.hoe_gevonden));
 }
 
 
@@ -509,10 +514,7 @@ export function computeKPIs(events: AnalyticsEvent[]): KPIData {
     0
   );
 
-  const faculties = allRegs
-    .map((r) => r.faculteit)
-    .filter((f): f is string => !!f && f.trim() !== '');
-  const uniqueFaculties = new Set(faculties.map((f) => f.toLowerCase().trim())).size;
+  const faculties = computeFacultyDistribution(events, Infinity);
 
   return {
     totalRegistrations,
@@ -528,8 +530,8 @@ export function computeKPIs(events: AnalyticsEvent[]): KPIData {
       eventsWithCapacity.length > 0 && totalCapacity > 0
         ? Math.round((regsForCapacityEvents / totalCapacity) * 100)
         : null,
-    totalWithFaculty: faculties.length,
-    uniqueFaculties,
+    totalWithFaculty: faculties.reduce((sum, f) => sum + f.count, 0),
+    uniqueFaculties: faculties.length,
   };
 }
 
@@ -546,33 +548,23 @@ export interface KPIData {
 
 
 const STUDIEJAAR_ORDER = [
+  'Graduaat',
   'Bachelor 1',
   'Bachelor 2',
   'Bachelor 3',
+  'Schakelprogramma',
   'Master 1',
   'Master 2',
+  'Postgraduaat',
   'Doctoraat',
   'Andere',
-  'Onbekend',
+  'Geen student',
 ];
 
 export function computeStudyYearDistribution(
   events: AnalyticsEvent[]
 ): DistributionItem[] {
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-  const counts: Record<string, number> = {};
-
-  for (const reg of allRegs) {
-    const key = reg.studiejaar?.trim() || 'Onbekend';
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-
-  const total = allRegs.length;
-  const items = Object.entries(counts).map(([label, count]) => ({
-    label,
-    count,
-    percentage: total > 0 ? Math.round((count / total) * 100) : 0,
-  }));
+  const items = distribution(events, (r) => studyYearLabel(r.studiejaar));
 
   // Sort by predefined order where possible, others alphabetically
   return items.sort((a, b) => {
@@ -663,8 +655,6 @@ export function generateInsights(
 
   if (events.length === 0) return insights;
 
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-
   // Check-in rate insight
   if (kpis.checkInRate >= 75) {
     insights.push({
@@ -707,44 +697,39 @@ export function generateInsights(
 
   // Top faculty
   const facultyDist = computeFacultyDistribution(events, 1);
-  if (facultyDist.length > 0 && facultyDist[0].label !== 'Onbekend') {
+  if (facultyDist.length > 0) {
     insights.push({
       id: 'top-faculty',
       type: 'info',
       title: `Populairste faculteit: ${facultyDist[0].label}`,
-      description: `${facultyDist[0].percentage}% van de deelnemers komt uit ${facultyDist[0].label}. Versterk de band via gerichte communicatie. Analyseer ook ondervertegenwoordigde faculteiten voor groeikansen.`,
-      metric: `${facultyDist[0].percentage}% van deelnemers`,
+      description: `${facultyDist[0].percentage}% van de deelnemers met gekende faculteit komt uit ${facultyDist[0].label}. Versterk de band via gerichte communicatie. Analyseer ook ondervertegenwoordigde faculteiten voor groeikansen.`,
+      metric: `${facultyDist[0].percentage}% van gekende faculteiten`,
     });
   }
 
   // How found
-  const howFoundDist = computeHowFoundDistribution(events).filter(
-    (d) => d.label !== 'Onbekend'
-  );
+  const howFoundDist = computeHowFoundDistribution(events);
   if (howFoundDist.length > 0) {
     const top = howFoundDist[0];
     insights.push({
       id: 'top-channel',
       type: 'positive',
       title: `Sterkste kanaal: ${top.label}`,
-      description: `${top.percentage}% van de deelnemers vond ons via ${top.label}. Verhoog de investeringen in dit kanaal en test nieuwe kanalen voor diversificatie.`,
-      metric: `${top.percentage}% van inschrijvingen`,
+      description: `${top.percentage}% van wie dit invulde, vond ons via ${top.label}. Verhoog de investeringen in dit kanaal en test nieuwe kanalen voor diversificatie.`,
+      metric: `${top.percentage}% van de antwoorden`,
     });
   }
 
   // Study year insight
-  const studyYearDist = computeStudyYearDistribution(events).filter(
-    (d) => d.label !== 'Onbekend'
-  );
+  const studyYearDist = computeStudyYearDistribution(events);
   if (studyYearDist.length > 0) {
-    const topYear = studyYearDist[0];
     const masterCount = studyYearDist
       .filter((d) => d.label.toLowerCase().includes('master'))
       .reduce((sum, d) => sum + d.count, 0);
     const bachelorCount = studyYearDist
       .filter((d) => d.label.toLowerCase().includes('bachelor'))
       .reduce((sum, d) => sum + d.count, 0);
-    const total = allRegs.length;
+    const total = studyYearDist.reduce((sum, d) => sum + d.count, 0);
 
     if (total > 0) {
       const masterPct = Math.round((masterCount / total) * 100);
@@ -755,7 +740,7 @@ export function generateInsights(
           id: 'studiejaar-masters',
           type: 'info',
           title: 'Masterstudenten domineren',
-          description: `${masterPct}% van de deelnemers is masterstudent vs. ${bachelorPct}% bachelor. Inhoud en timing afstemmen op mastertraject biedt kansen.`,
+          description: `${masterPct}% van de deelnemers met gekend studiejaar is masterstudent vs. ${bachelorPct}% bachelor. Inhoud en timing afstemmen op mastertraject biedt kansen.`,
           metric: `${masterPct}% masters`,
         });
       } else if (bachelorPct > masterPct) {
@@ -763,7 +748,7 @@ export function generateInsights(
           id: 'studiejaar-bachelors',
           type: 'info',
           title: 'Bachelorstudenten domineren',
-          description: `${bachelorPct}% van de deelnemers is bachelorstudent. Introductiegerichte content en workshops sluiten goed aan op deze doelgroep.`,
+          description: `${bachelorPct}% van de deelnemers met gekend studiejaar is bachelorstudent. Introductiegerichte content en workshops sluiten goed aan op deze doelgroep.`,
           metric: `${bachelorPct}% bachelors`,
         });
       }
@@ -794,25 +779,7 @@ export function computeStudyProgramDistribution(
   events: AnalyticsEvent[],
   topN = 20
 ): DistributionItem[] {
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-  const counts: Record<string, number> = {};
- 
-  for (const reg of allRegs) {
-    const key = (reg as any).study_program?.trim();
-    if (!key) continue;
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
- 
-  const total = allRegs.filter((r) => (r as any).study_program?.trim()).length;
- 
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, topN)
-    .map(([label, count]) => ({
-      label,
-      count,
-      percentage: total > 0 ? Math.round((count / total) * 100) : 0,
-    }));
+  return distribution(events, (r) => programLabel(r.study_program)).slice(0, topN);
 }
 
 
@@ -826,32 +793,21 @@ export interface RetentionFunnelData {
 }
 
 export function computeRetentionFunnel(events: AnalyticsEvent[]): RetentionFunnelData {
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-  const totalRegistered = allRegs.length;
-  const totalCheckedIn = allRegs.filter((r) => r.checked_in).length;
-
-  // "Returned" = unique email that checked in at 2+ different events
-  const emailCheckInCounts: Record<string, number> = {};
-  for (const ev of events) {
-    const regs = ev.registrations ?? [];
-    for (const reg of regs) {
-      if (!reg.checked_in || !reg.email) continue;
-      const email = reg.email.toLowerCase().trim();
-      emailCheckInCounts[email] = (emailCheckInCounts[email] ?? 0) + 1;
-    }
-  }
-  const returned = Object.values(emailCheckInCounts).filter((c) => c >= 2).length;
-
-  const stages = [
-    { label: 'Ingeschreven',    count: totalRegistered, percentage: 100,                                                                           color: '#bfdbfe' },
-    { label: 'Aanwezig',        count: totalCheckedIn,  percentage: totalRegistered > 0 ? Math.round((totalCheckedIn / totalRegistered) * 100) : 0, color: '#ed6425' },
-    { label: 'Terugkerend',     count: returned,        percentage: totalRegistered > 0 ? Math.round((returned / totalRegistered) * 100) : 0,       color: '#041c3a' },
-  ];
+  // Elke trap telt unieke personen (e-mailadressen), zodat ze vergelijkbaar zijn.
+  const registered = Object.keys(countEventsPerEmail(events)).length;
+  const attendedPerPerson = Object.values(countEventsPerEmail(events, (r) => r.checked_in));
+  const attended = attendedPerPerson.length;
+  const returned = attendedPerPerson.filter((count) => count >= 2).length;
+  const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
   return {
-    stages,
-    dropOffRegistrationToCheckIn: 100 - stages[1].percentage,
-    dropOffCheckInToReturn: stages[1].percentage - stages[2].percentage,
+    stages: [
+      { label: 'Ingeschreven personen',      count: registered, percentage: registered > 0 ? 100 : 0,  color: '#bfdbfe' },
+      { label: 'Minstens 1 keer aanwezig',   count: attended,   percentage: pct(attended, registered), color: '#ed6425' },
+      { label: 'Minstens 2 keer aanwezig',   count: returned,   percentage: pct(returned, registered), color: '#041c3a' },
+    ],
+    dropOffRegistrationToCheckIn: registered > 0 ? 100 - pct(attended, registered) : 0,
+    dropOffCheckInToReturn: attended > 0 ? 100 - pct(returned, attended) : 0,
   };
 }
 
@@ -922,26 +878,17 @@ export interface ChannelEffectivenessData {
 }
 
 export function computeChannelEffectiveness(events: AnalyticsEvent[]): ChannelEffectivenessData[] {
-  const allRegs = events.flatMap((e) => e.registrations ?? []);
-  const total = allRegs.length;
+  const groups = groupByAnswer(events, (r) => channelLabel(r.hoe_gevonden));
+  const total = groups.reduce((sum, g) => sum + g.regs.length, 0);
 
-  const channelMap: Record<string, { regs: number; checkedIn: number }> = {};
-
-  for (const reg of allRegs) {
-    const key = reg.hoe_gevonden?.trim() || 'Onbekend';
-    if (!channelMap[key]) channelMap[key] = { regs: 0, checkedIn: 0 };
-    channelMap[key].regs++;
-    if (reg.checked_in) channelMap[key].checkedIn++;
-  }
-
-  return Object.entries(channelMap)
-    .filter(([key]) => key !== 'Onbekend')
-    .map(([channel, { regs, checkedIn }]) => ({
-      channel,
-      registrations: regs,
+  return groups.map(({ label, regs }) => {
+    const checkedIn = regs.filter((r) => r.checked_in).length;
+    return {
+      channel: label,
+      registrations: regs.length,
       checkedIn,
-      checkInRate: regs > 0 ? Math.round((checkedIn / regs) * 100) : 0,
-      shareOfRegistrations: total > 0 ? Math.round((regs / total) * 100) : 0,
-    }))
-    .sort((a, b) => b.registrations - a.registrations);
+      checkInRate: Math.round((checkedIn / regs.length) * 100),
+      shareOfRegistrations: Math.round((regs.length / total) * 100),
+    };
+  });
 }

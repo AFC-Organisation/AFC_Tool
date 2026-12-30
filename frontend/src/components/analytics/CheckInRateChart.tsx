@@ -74,7 +74,7 @@ export function CheckInRateChart({ data }: CheckInRateChartProps) {
           <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f1f5f9' }} />
           <ReferenceLine x={75} stroke="#10b981" strokeDasharray="4 4" strokeWidth={1.5} />
           <ReferenceLine x={50} stroke="#f59e0b" strokeDasharray="4 4" strokeWidth={1.5} />
-          <Bar dataKey="checkInRate" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: '#475569', formatter: (v: number) => `${v}%` }}>
+          <Bar dataKey="checkInRate" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: '#475569', formatter: (v) => `${v}%` }}>
             {data.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={getBarColor(entry.checkInRate)} />
             ))}

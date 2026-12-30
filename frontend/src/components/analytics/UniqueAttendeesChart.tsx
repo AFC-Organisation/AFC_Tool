@@ -6,9 +6,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell,
 } from 'recharts';
 import type { UniqueAttendeesData } from '../../lib/analyticsUtils';
 

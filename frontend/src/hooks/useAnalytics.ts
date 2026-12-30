@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
+import { isActiveRegistration } from '../lib/registrations';
 import type { AcademicYear, Event, Registration } from '../types/event';
 
 export type EventTypeFilter = 'event' | 'workshop' | 'project' | 'all';
@@ -33,6 +34,7 @@ export function useAnalytics() {
       const { data, error } = await supabase
         .from('academic_years')
         .select('*')
+        .is('deleted_at', null)
         .order('start_datum', { ascending: false });
 
       if (error) {
@@ -64,6 +66,7 @@ export function useAnalytics() {
       .select(`*, registrations(*)`)
       .eq('academic_year_id', yearId)
       .eq('status', 'compleet')
+      .is('deleted_at', null)
       .order('event_datum', { ascending: true });
 
     if (error) {
@@ -72,7 +75,13 @@ export function useAnalytics() {
       return;
     }
 
-    setEvents((data as AnalyticsEvent[]) ?? []);
+    // Uitgeschreven personen en de wachtlijst tellen nergens mee in de analyse.
+    setEvents(
+      ((data as AnalyticsEvent[]) ?? []).map((e) => ({
+        ...e,
+        registrations: (e.registrations ?? []).filter(isActiveRegistration),
+      })),
+    );
     setLoading(false);
   }, []);
 
@@ -89,20 +98,23 @@ export function useAnalytics() {
 
       const { data, error } = await supabase
         .from('events')
-        .select(`id, academic_year_id, status, registrations(id, checked_in)`)
-        .eq('status', 'compleet');
+        .select(`id, academic_year_id, status, registrations(id, checked_in, cancelled_at, is_waitlisted)`)
+        .eq('status', 'compleet')
+        .is('deleted_at', null);
 
       if (error || !data) return;
 
       const summaries: YearSummary[] = years.map((year) => {
-        const yearEvents = data.filter((e) => e.academic_year_id === year.id);
+        const yearEvents = data
+          .filter((e) => e.academic_year_id === year.id)
+          .map((e) => ({ ...e, registrations: (e.registrations ?? []).filter(isActiveRegistration) }));
         const totalRegistrations = yearEvents.reduce(
-          (sum, e) => sum + (e.registrations?.length ?? 0),
+          (sum, e) => sum + e.registrations.length,
           0
         );
         const totalCheckedIn = yearEvents.reduce(
           (sum, e) =>
-            sum + (e.registrations?.filter((r: { checked_in: boolean }) => r.checked_in).length ?? 0),
+            sum + e.registrations.filter((r) => r.checked_in).length,
           0
         );
 

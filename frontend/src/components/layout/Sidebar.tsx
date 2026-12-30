@@ -22,7 +22,6 @@ const SPOTIFY_PLAYLIST_AFC = 'https://open.spotify.com/playlist/4CKGQOJZy2pfHQnc
 /* hihihihi, -mvd */
 const ZOBIJZONDER = 'https://open.spotify.com/track/2MvYLYJ9Nxn5f55Vcgxsy7?si=6115f7394dda44b9';
 
-
 type NavItem = {
   label: string;
   href: string;
@@ -243,7 +242,7 @@ export function Sidebar() {
 
         <div className="flex items-center gap-2 px-3">
           <div className="h-1.5 w-1.5 rounded-full bg-[#ed6425]" />
-          <p className="text-[11px] text-white/30">v2.0.4 · Academics for Companies</p>
+          <p className="text-[11px] text-white/30">v2.0.5 · Academics for Companies</p>
         </div>
       </div>
     </aside>

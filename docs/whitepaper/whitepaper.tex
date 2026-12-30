@@ -361,8 +361,7 @@ functies in \code{\_afc\_migration\_backup}).
   \nodepart{two} tekst, voltooid, volgorde};
 
 \node[ent,text width=4.2cm] (reg) at (5.9,2.6) {\textcolor{white}{\textbf{registrations}}
-  \nodepart{two} event\_id, bron\\ email, naam, voornaam, achternaam\\ faculteit, studiejaar, study\_program\\
-  hoe\_gevonden, ticket\_code, checked\_in\\[2pt]
+  \nodepart{two} event\_id, bron\\ email, naam, voornaam, achternaam\\ instelling, faculteit, studiejaar,\\ study\_program,   hoe\_gevonden, ticket\_code, checked\_in\\[2pt]
   \textcolor{afcorange}{\textbf{v2:}} ticket\_token, phone,\\ food\_preference, extra\_info,\\ cv\_path, cv\_original\_name,\\
   is\_waitlisted, cancelled\_at,\\ checked\_in\_at};
 \node[ent,text width=4.2cm] (fb) at (5.9,-1.4) {\textcolor{white}{\textbf{feedback} (v1, CSV)}
@@ -680,7 +679,7 @@ Er is een desktop- en mobiele preview en een knop ``testmail naar mezelf''.
   \item De server haalt de ontvangers \emph{zelf} opnieuw op met het token van de gebruiker en filtert op
         event, \code{cancelled\_at IS NULL} en doelgroep. Een gemanipuleerde lijst met id's van een ander
         event levert dus niets op.
-  \item De HTML van de editor wordt \textbf{gesaneerd} (\code{sanitize-html}, enkel toegelaten tags), variabelen worden
+  \item De HTML van de editor wordt \textbf{gesaneerd} (\code{xss}, enkel toegelaten tags), variabelen worden
         \textbf{HTML-escaped} ingevuld (ze komen van publieke inschrijvingen), stijlen worden inline gezet
         voor mailclients en er wordt een platte-tekstversie gegenereerd.
   \item Elk bericht gaat apart naar \code{POST /api/v1/send/message} van Postal (header
@@ -829,8 +828,12 @@ npm install
 npm run dev               # http://localhost:5173, /api/mail via Vite-middleware
 \end{lstlisting}
 
-\subsection{Database migreren}
-Voor een bestaande v1-database: \file{schema-migration-to-v2.sql}, daarna \file{-v201.sql} en \file{-v202.sql}
+\subsection{Database opbouwen of migreren}
+Een nieuwe, lege database: \file{schema-post-v2.sql} in de Supabase SQL-editor. Dat bestand bevat het volledige,
+actuele schema, inclusief functies, RLS en storage. \code{npm run db:check} vergelijkt het lokaal met alle
+migraties en meldt elk verschil.
+
+Een bestaande v1-database: \file{schema-migration-to-v2.sql}, daarna alle volgende migraties in volgorde
 in de Supabase SQL-editor. De scripts zijn idempotent (\code{IF NOT EXISTS}, \code{CREATE OR REPLACE}) en
 bewaren de vorige toestand van policies en functies in \code{\_afc\_migration\_backup}.
 

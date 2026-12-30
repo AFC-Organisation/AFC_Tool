@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import type { Event } from '../types/event';
+import type { Event } from '@/types/event';
 
 export interface EventTodo {
   id: string;

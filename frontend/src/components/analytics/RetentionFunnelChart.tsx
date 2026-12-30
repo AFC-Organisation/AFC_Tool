@@ -52,8 +52,8 @@ export function RetentionFunnelChart({ data }: RetentionFunnelChartProps) {
                 </svg>
                 <span className="text-[11px] text-slate-400">
                   {i === 0
-                    ? `${data.dropOffRegistrationToCheckIn}% no-show`
-                    : `${data.dropOffCheckInToReturn}% enkelvoudige bezoeker`}
+                    ? `${data.dropOffRegistrationToCheckIn}% kwam nooit opdagen`
+                    : `${data.dropOffCheckInToReturn}% van de aanwezigen kwam maar 1 keer`}
                 </span>
               </div>
             )}
@@ -67,13 +67,13 @@ export function RetentionFunnelChart({ data }: RetentionFunnelChartProps) {
           <div className="text-lg font-bold text-[#ed6425]">
             {data.stages[1]?.percentage ?? 0}%
           </div>
-          <div className="text-[11px] text-orange-600">verschijnt na inschrijving</div>
+          <div className="text-[11px] text-orange-600">daagt minstens 1 keer op</div>
         </div>
         <div className="rounded-lg bg-slate-50 px-3 py-2 text-center">
           <div className="text-lg font-bold text-[#041c3a]">
             {data.stages[2]?.percentage ?? 0}%
           </div>
-          <div className="text-[11px] text-slate-500">komt terug voor meer dan 1 event</div>
+          <div className="text-[11px] text-slate-500">was op meer dan 1 event</div>
         </div>
       </div>
     </div>

@@ -230,6 +230,9 @@ export function AttendeeTable({
                   <th className="hidden px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-slate-400 md:table-cell">
                     Eten
                   </th>
+                  <th className="hidden px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-slate-400 xl:table-cell">
+                    Doelgroep
+                  </th>
                   <th className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-slate-400">
                     Status
                   </th>
@@ -260,6 +263,18 @@ export function AttendeeTable({
                       </td>
                       <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell">
                         {foodLabel(reg.food_preference ?? '') || '—'}
+                      </td>
+                      <td className="hidden max-w-[220px] px-4 py-3 text-xs text-slate-500 xl:table-cell">
+                        <p
+                          className="truncate"
+                          title={[reg.instelling, reg.faculteit].filter(Boolean).join(' · ')}
+                        >
+                          {[reg.study_program, reg.studiejaar].filter(Boolean).join(' · ') || '—'}
+                        </p>
+                        {reg.instelling ? <p className="truncate">{reg.instelling}</p> : null}
+                        {reg.hoe_gevonden ? (
+                          <p className="truncate text-slate-400">via {reg.hoe_gevonden}</p>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3">
                         {cancelled ? (
@@ -347,7 +362,7 @@ export function AttendeeTable({
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-xs text-slate-400">
+                    <td colSpan={7} className="px-5 py-12 text-center text-xs text-slate-400">
                       Geen deelnemers gevonden voor deze selectie.
                     </td>
                   </tr>

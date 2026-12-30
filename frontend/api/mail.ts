@@ -9,7 +9,9 @@
  * zodat RLS gewoon van toepassing blijft (geen service-role key nodig).
  * Enkel AFC-leden mogen mailen; de database beslist wie dat is (is_afc_member).
  */
-import sanitizeHtml from 'sanitize-html';
+// Bewust `xss` en niet `sanitize-html`: dat laadt ESM via require() en crasht daardoor
+// op Vercel al bij het opstarten van de functie.
+import { FilterXSS } from 'xss';
 
 export type MailEnv = Record<string, string | undefined>;
 
@@ -106,17 +108,26 @@ function personalize(template: string, vars: Record<string, string>): string {
 }
 
 /** Laat enkel door wat de editor zelf kan maken; al de rest verdwijnt. */
+const editorFilter = new FilterXSS({
+  whiteList: {
+    p: ['style'], h2: ['style'], h3: ['style'], a: ['href'],
+    br: [], strong: [], b: [], em: [], i: [], u: [], s: [],
+    ul: [], ol: [], li: [], blockquote: [], hr: [],
+  },
+  css: { whiteList: { 'text-align': /^(left|center|right|justify)$/ } },
+  stripIgnoreTag: true,
+  stripIgnoreTagBody: ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'noscript'],
+  onTagAttr(_tag, name, value) {
+    if (name !== 'href') return undefined; // standaardafhandeling
+    // {{ticket_link}} wordt pas later ingevuld, met een adres dat de server zelf maakt.
+    if (!/^(https?:\/\/|mailto:|\{\{\s*ticket_link\s*\}\}$)/i.test(value.trim())) return '';
+    const href = value.trim().replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    return `href="${href}"`;
+  },
+});
+
 function sanitizeEditorHtml(html: string): string {
-  return sanitizeHtml(html, {
-    allowedTags: [
-      'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'h2', 'h3',
-      'ul', 'ol', 'li', 'blockquote', 'hr', 'a',
-    ],
-    allowedAttributes: { a: ['href'], p: ['style'], h2: ['style'], h3: ['style'] },
-    allowedStyles: { '*': { 'text-align': [/^(left|center|right|justify)$/] } },
-    allowedSchemes: ['http', 'https', 'mailto'],
-    allowProtocolRelative: false,
-  });
+  return editorFilter.process(html);
 }
 
 /** Geeft editor-HTML inline styles mee zodat het er in Outlook/Gmail ook goed uitziet. */

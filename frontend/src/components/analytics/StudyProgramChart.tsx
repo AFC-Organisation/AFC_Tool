@@ -107,7 +107,6 @@ export function StudyProgramChart({ data }: StudyProgramChartProps) {
               position: 'right',
               fontSize: 10,
               fill: '#94a3b8',
-              formatter: (v: number) => v,
             }}
           >
             {chartData.map((entry, index) => (

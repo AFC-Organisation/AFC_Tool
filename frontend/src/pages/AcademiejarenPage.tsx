@@ -6,7 +6,7 @@ import { AcademicYearCard } from '../components/academicYear/AcademicYearCard';
 import { CreateAcademicYearDialog } from '../components/academicYear/CreateAcademicYearDialog';
 import { EventDetailSheet } from '../components/academicYear/EventDetailSheet';
 import { SetCurrentYearDialog } from '../components/academicYear/SetCurrentYearDialog';
-import type { AcademicYearWithEvents, CreateAcademicYearInput, EventWithRegistrations } from '../types/academiejaar';
+import type { AcademicYearWithEvents, CreateAcademicYearInput } from '../types/academiejaar';
 import { AppLayout } from '../components/layout/AppLayout';
 import { EmailExportDialog } from '../components/academicYear/EmailExportDialog';
 
@@ -16,7 +16,7 @@ export default function AcademiejarenPage() {
   const { setCurrent, loading: setCurrentLoading } = useSetCurrentYear();
   const { softDelete } = useDeleteAcademicYear();
 
-  const { event: selectedEvent, loading: eventLoading, load: loadEvent, clear: clearEvent } = useEventDetail();
+  const { event: selectedEvent, load: loadEvent, clear: clearEvent } = useEventDetail();
   const [pendingSetCurrentYear, setPendingSetCurrentYear] = useState<AcademicYearWithEvents | null>(null);
 
   const currentYear = years.find((y) => y.is_huidig);

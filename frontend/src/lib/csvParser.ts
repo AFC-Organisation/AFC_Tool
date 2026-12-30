@@ -3,6 +3,7 @@ import type {
   TicketTailorRegistration,
   FeedbackImport,
 } from '../types/event';
+import { brusselsLocalToIso } from './datetime';
 
 function parseCSV(text: string): Record<string, string>[] {
   const cleaned = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -112,6 +113,9 @@ export function parseTicketTailorCSV(text: string): TicketTailorRegistration[] {
     studiejaar: r['studiejaar'] || '',
     buyer_name: r['buyer_name'] || '',
     email_address: r['email_address'] || r['email'] || '',
+    ...parseTicketTailorIssued(
+      r['issued_at'] || r['issued'] || r['date_issued'] || r['order_date'] || r['created_at'] || '',
+    ),
   }));
 }
 
@@ -153,20 +157,43 @@ export function parseTicketTailorHTML(html: string): Partial<TicketTailorRegistr
         ticket_type: cells[1]?.textContent?.trim() || '',
         name: cells[2]?.textContent?.trim() || '',
         order_id: cells[3]?.textContent?.trim() || '',
-        ingeschreven_op: parseTicketTailorDate(issuedRaw), // ← date kolom
-        checked_in: checkedInSvg.includes('Checked in') ? 'Yes' : 'No',
+        ...parseTicketTailorIssued(issuedRaw),
+        checked_in: checkedInSvg.includes('Checked in'),
       });
           }
   });
 
   return result;
 }
-function parseTicketTailorDate(raw: string): string | undefined {
-  if (!raw) return undefined;
-  const date = new Date(raw);
-  if (isNaN(date.getTime())) return undefined;
-  return date.toISOString().split('T')[0]; // "2026-02-25"
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Datum van uitgifte. Staat er ook een uur bij, dan bewaren we het exacte
+ * tijdstip in ingediend_op, zodat de timinganalyse het kan gebruiken.
+ */
+export function parseTicketTailorIssued(
+  raw: string,
+): Pick<TicketTailorRegistration, 'ingeschreven_op' | 'ingediend_op'> {
+  // 25/02/2026 is dag/maand; JavaScript zou maand/dag lezen.
+  const text = raw.trim().replace(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/, (_, d, m, y) => `${y}-${pad(+m)}-${pad(+d)}`);
+  if (!text) return {};
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return { ingeschreven_op: text };
+
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return {};
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  if (!/\d{1,2}:\d{2}/.test(text)) return { ingeschreven_op: day };
+
+  // Een tijdstip met zone is al exact; zonder zone is het Belgische tijd.
+  const hasZone = /(Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(text);
+  return {
+    ingeschreven_op: day,
+    ingediend_op: hasZone
+      ? date.toISOString()
+      : brusselsLocalToIso(`${day}T${pad(date.getHours())}:${pad(date.getMinutes())}`) ?? undefined,
+  };
 }
+
 export function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

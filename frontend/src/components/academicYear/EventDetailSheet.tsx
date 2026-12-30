@@ -1,9 +1,9 @@
 import {
   Calendar, MapPin, Users, Clock, FileText, Globe, Share2,
-  Package, Mic, MessageSquare, ChevronDown, ChevronUp, User,
+  Mic, MessageSquare, ChevronDown, ChevronUp,
   Phone, Mail, CheckCircle2, XCircle, UserCheck, Info,
-  Layers, BookOpen, Building2, Search, Download, Euro,
-  TrendingUp, TrendingDown, Archive,
+  Layers, BookOpen, Search, Download, Euro,
+  TrendingUp, TrendingDown,
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import {
@@ -12,8 +12,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { facultyLabel } from '@/lib/audience';
 import { csvCell } from '@/lib/csv';
-import type { EventWithRegistrations } from '../types/academiejaar';
+import type { EventWithRegistrations } from '@/types/academiejaar';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -40,7 +41,9 @@ interface Registration {
   id: string;
   bron?: string | null;
   email?: string | null;
+  instelling?: string | null;
   faculteit?: string | null;
+  study_program?: string | null;
   hoe_gevonden?: string | null;
   voornaam?: string | null;
   achternaam?: string | null;
@@ -163,6 +166,12 @@ function formatDateTime(d: string | null | undefined): string {
   });
 }
 
+/** AFC Ticketing kent het exacte moment; imports vaak enkel de datum. */
+function formatRegisteredAt(r: Registration): string {
+  if (r.bron !== 'afc_ticket' && r.ingeschreven_op) return formatDateShort(r.ingeschreven_op);
+  return formatDateTime(r.registered_at);
+}
+
 function formatTime(t: string | null | undefined): string {
   if (!t) return '—';
   return t.slice(0, 5);
@@ -180,15 +189,17 @@ function fullName(r: Registration): string {
 }
 
 function exportRegistrationsCSV(registrations: Registration[], eventTitle: string) {
-  const headers = ['Naam', 'Email', 'Faculteit', 'Studiejaar', 'Bron', 'Hoe gevonden', 'Ingeschreven op', 'Ingediend op', 'Check-in'];
+  const headers = ['Naam', 'Email', 'Instelling', 'Faculteit', 'Opleiding', 'Studiejaar', 'Bron', 'Hoe gevonden', 'Ingeschreven op', 'Ingediend op', 'Check-in'];
   const rows = registrations.map(r => [
     fullName(r),
     r.email ?? '',
+    r.instelling ?? '',
     r.faculteit ?? '',
+    r.study_program ?? '',
     r.studiejaar ?? '',
     r.bron ?? '',
     r.hoe_gevonden ?? '',
-    r.ingeschreven_op ? formatDateTime(r.ingeschreven_op) : formatDateTime(r.registered_at),
+    formatRegisteredAt(r),
     r.ingediend_op ? formatDateTime(r.ingediend_op) : '',
     r.checked_in ? 'Ja' : 'Nee',
   ]);
@@ -447,7 +458,7 @@ function RegistrationsSection({ event }: { event: FullEvent }) {
 
   const faculteitBreakdown = useMemo(() => {
     const map: Record<string, number> = {};
-    registrations.forEach(r => { const k = r.faculteit ?? 'Onbekend'; map[k] = (map[k] ?? 0) + 1; });
+    registrations.forEach(r => { const k = facultyLabel(r.faculteit, r.instelling) || 'Onbekend'; map[k] = (map[k] ?? 0) + 1; });
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [registrations]);
 
@@ -591,7 +602,7 @@ function RegistrationsSection({ event }: { event: FullEvent }) {
                           <td className="py-2 pr-3 text-slate-500">
                             {r.email ? <a href={`mailto:${r.email}`} className="text-blue-500 hover:underline">{r.email}</a> : <span className="text-slate-300">—</span>}
                           </td>
-                          <td className="py-2 pr-3 text-slate-600">{r.faculteit ?? <span className="text-slate-300">—</span>}</td>
+                          <td className="py-2 pr-3 text-slate-600">{facultyLabel(r.faculteit, r.instelling) || r.instelling || <span className="text-slate-300">—</span>}</td>
                           <td className="py-2 pr-3 text-slate-600">{r.studiejaar ?? <span className="text-slate-300">—</span>}</td>
                           <td className="py-2 pr-3">
                             {r.bron ? <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">{r.bron}</span> : <span className="text-slate-300">—</span>}
@@ -600,7 +611,7 @@ function RegistrationsSection({ event }: { event: FullEvent }) {
                             {r.hoe_gevonden ?? <span className="text-slate-300">—</span>}
                           </td>
                           <td className="py-2 pr-3 text-slate-400 whitespace-nowrap text-[10px]">
-                            {formatDateTime(r.ingeschreven_op ?? r.registered_at)}
+                            {formatRegisteredAt(r)}
                           </td>
                           <td className="py-2 pr-3 text-slate-400 whitespace-nowrap text-[10px]">
                             {r.ingediend_op ? formatDateTime(r.ingediend_op) : <span className="text-slate-200">—</span>}

@@ -1,5 +1,5 @@
 import { BookOpen, Users, CheckCircle2 } from 'lucide-react';
-import type { AcademicYearWithEvents } from '../types/academiejaar';
+import type { AcademicYearWithEvents } from '@/types/academiejaar';
 
 interface AcademicYearStatsBarProps {
   year: AcademicYearWithEvents;

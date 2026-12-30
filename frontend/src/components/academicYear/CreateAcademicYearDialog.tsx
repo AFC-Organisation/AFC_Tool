@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { CreateAcademicYearInput } from '../types/academiejaar';
+import type { CreateAcademicYearInput } from '@/types/academiejaar';
 
 interface CreateAcademicYearDialogProps {
   onConfirm: (input: CreateAcademicYearInput) => Promise<void>;

@@ -38,9 +38,11 @@ export interface Registration {
   event_id: string;
   bron: RegistratieBron;
   email: string;
+  instelling?: string | null;
   faculteit?: string;
   hoe_gevonden?: string;
   studiejaar?: string;
+  study_program?: string;
   ingediend_op?: string;
   voornaam?: string;
   achternaam?: string;
@@ -100,6 +102,7 @@ export interface Event {
   event_datum?: string;
   locatie?: string;
   max_deelnemers?: number;
+  financieel_resultaat?: number | null;
   deuren_open?: string;
   start_tijd?: string;
   einde_tijd?: string;

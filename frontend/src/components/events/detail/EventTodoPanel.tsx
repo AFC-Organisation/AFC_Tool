@@ -4,14 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CheckCircle2, Circle, Trash2, Plus, Sparkles, ListTodo } from 'lucide-react';
 import type { Event } from '../../../types/event';
-import { getAutoTodos, useEventTodos, type AnyTodo, type AutoTodo, type EventTodo } from '../../../hooks/useEventTodos';
+import { getAutoTodos, useEventTodos, type AutoTodo, type EventTodo } from '../../../hooks/useEventTodos';
 
 interface EventTodoPanelProps {
   event: Event;
 }
 
 export function EventTodoPanel({ event }: EventTodoPanelProps) {
-  const { todos, loading, addTodo, toggleTodo, deleteTodo } = useEventTodos(event.id);
+  const { todos, addTodo, toggleTodo, deleteTodo } = useEventTodos(event.id);
   const [newTekst, setNewTekst] = useState('');
   const [adding, setAdding] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);

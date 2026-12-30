@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Clock, CheckCircle2, ChevronRight, CalendarX, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { EventRollenDialog } from '../events/forms/EventRollenDialog';
-import type { Event } from '../../../types/event';
+import type { Event } from '@/types/event';
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface UpcomingEvent {

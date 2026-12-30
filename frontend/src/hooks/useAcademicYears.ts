@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isActiveRegistration } from '@/lib/registrations';
 import type {
   AcademicYear,
   AcademicYearWithEvents,
@@ -34,14 +35,14 @@ export function useAcademicYears() {
       (yearsData ?? []).map(async (year) => {
         const { data: events } = await supabase
           .from('events')
-          .select('*, registrations(count)')
+          .select('*, registrations(id, cancelled_at, is_waitlisted)')
           .eq('academic_year_id', year.id)
           .is('deleted_at', null)
           .order('event_datum', { ascending: true });
 
         const eventsWithCount: EventWithRegistrations[] = (events ?? []).map((e) => ({
           ...e,
-          registrations_count: e.registrations?.[0]?.count ?? 0,
+          registrations_count: (e.registrations ?? []).filter(isActiveRegistration).length,
         }));
 
         return {
@@ -164,7 +165,8 @@ export function useEventDetail() {
       .single();
 
     if (data) {
-      data.registrations_count = data.registrations?.length ?? 0;
+      data.registrations = (data.registrations ?? []).filter(isActiveRegistration);
+      data.registrations_count = data.registrations.length;
     }
      
     const allUserIds = [

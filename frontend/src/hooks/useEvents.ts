@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isActiveRegistration } from '@/lib/registrations';
 import { uploadWebsiteBanner } from '@/lib/websiteBanner';
 import type {
   Event,
@@ -30,7 +31,7 @@ export function useEvents(academicYearId?: string) {
         .select(`
           *,
           event_sprekers(*),
-          registrations(id),
+          registrations(id, cancelled_at, is_waitlisted),
           feedback(*),
           event_domains(domain_id, domains(*))
         `)
@@ -43,7 +44,7 @@ export function useEvents(academicYearId?: string) {
       const mapped = (data || []).map((e: any) => ({
         ...e,
         sprekers: e.event_sprekers || [],
-        registraties: e.registrations || [],
+        registraties: (e.registrations || []).filter(isActiveRegistration),
         domains: e.event_domains?.map((ed: any) => ed.domains).filter(Boolean) || [],
       }));
       setEvents(mapped);
@@ -86,7 +87,7 @@ export function useEvent(eventId?: string) {
       setEvent({
         ...data,
         sprekers: data.event_sprekers || [],
-        registraties: data.registrations || [],
+        registraties: (data.registrations || []).filter(isActiveRegistration),
         domains: data.event_domains?.map((ed: any) => ed.domains).filter(Boolean) || [],
       });
     } catch (err: any) {

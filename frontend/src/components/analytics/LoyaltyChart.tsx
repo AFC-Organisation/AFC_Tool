@@ -53,7 +53,7 @@ export function LoyaltyChart({ data }: LoyaltyChartProps) {
       <div className="grid grid-cols-3 gap-3">
         <div className="text-center p-3 bg-slate-50 rounded-xl">
           <p className="text-2xl font-bold text-[#041c3a]">{data.totalUnique.toLocaleString('nl-BE')}</p>
-          <p className="text-xs text-slate-500 mt-0.5">unieke bezoekers</p>
+          <p className="text-xs text-slate-500 mt-0.5">unieke personen</p>
         </div>
         <div className="text-center p-3 bg-orange-50 rounded-xl">
           <p className="text-2xl font-bold text-[#ed6425]">{data.avgEventsPerPerson}</p>

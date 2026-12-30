@@ -43,7 +43,6 @@ export function RegistrationTimingChart({ data }: RegistrationTimingChartProps) 
 
   const maxHour = Math.max(...data.byHourOfDay.map((h) => h.count));
   const maxDay = Math.max(...data.byDayOfWeek.map((d) => d.count));
-  const maxDaysBefore = Math.max(...data.byDaysBeforeEvent.map((d) => d.count));
 
   return (
     <div className="space-y-6">
@@ -59,14 +58,21 @@ export function RegistrationTimingChart({ data }: RegistrationTimingChartProps) 
           <p className="text-xs text-slate-500 mt-0.5">Early birds (&gt;2 weken)</p>
         </div>
         <div className="bg-blue-50 rounded-xl p-3 text-center">
-          <p className="text-lg font-bold text-blue-600">🕐 {data.peakHour}u</p>
+          <p className="text-lg font-bold text-blue-600">🕐 {data.peakHour === null ? '—' : `${data.peakHour}u`}</p>
           <p className="text-xs text-slate-500 mt-0.5">Piekuur inschrijvingen</p>
         </div>
         <div className="bg-purple-50 rounded-xl p-3 text-center">
-          <p className="text-lg font-bold text-purple-600">📅 {data.peakDay.slice(0, 3)}</p>
+          <p className="text-lg font-bold text-purple-600">📅 {data.peakDay?.slice(0, 3) ?? '—'}</p>
           <p className="text-xs text-slate-500 mt-0.5">Drukste dag</p>
         </div>
       </div>
+
+      {data.withTimeCount < data.totalCount && (
+        <p className="rounded-lg border border-amber-200/80 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          Het exacte tijdstip is bekend van {data.withTimeCount} van de {data.totalCount} inschrijvingen.
+          Uur en weekdag zijn enkel daarop gebaseerd: imports zonder uur en manuele inschrijvingen tellen niet mee.
+        </p>
+      )}
 
       {/* Hour of day heatmap-style */}
       <div>
@@ -124,7 +130,7 @@ export function RegistrationTimingChart({ data }: RegistrationTimingChartProps) 
                 <Cell
                   key={`cell-${i}`}
                   fill={entry.count === maxDay ? '#ed6425' : '#041c3a'}
-                  opacity={entry.count === maxDay ? 1 : 0.4 + (entry.count / maxDay) * 0.6}
+                  opacity={entry.count === maxDay ? 1 : maxDay > 0 ? 0.4 + (entry.count / maxDay) * 0.6 : 0.4}
                 />
               ))}
             </Bar>

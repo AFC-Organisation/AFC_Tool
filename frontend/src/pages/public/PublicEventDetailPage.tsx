@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { FormCard } from '@/components/ticketing/FormCard';
 import { PublicLayout } from '@/components/ticketing/PublicLayout';
 import { RegisterForm } from '@/components/ticketing/RegisterForm';
 import { RichTextContent } from '@/components/ticketing/RichTextContent';
@@ -169,11 +170,13 @@ export default function PublicEventDetailPage() {
             </Link>
           </p>
         </section>
-        <section className="overflow-hidden rounded-3xl border border-line/90 bg-card shadow-[0_18px_45px_-22px_rgba(8,28,60,0.16)] lg:sticky lg:top-8">
-          <div className="h-1 w-full bg-gradient-to-r from-[#041c3a] via-[#041c3a] to-[#ec6525]" />
-          <div className="p-6 sm:p-8">
-            {canRegister && event.ticket_slug ? (
-              <>
+        <section>
+          {canRegister && event.ticket_slug ? (
+            <RegisterForm
+              eventSlug={event.ticket_slug}
+              cvRequired={cvRequired}
+              waitlistMode={waitlistMode}
+              header={
                 <div className="mb-6 border-b border-line/70 pb-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="serif text-2xl sm:text-[28px] leading-tight text-ink">
@@ -191,31 +194,26 @@ export default function PublicEventDetailPage() {
                       : 'Vul hieronder je gegevens in om je inschrijving te voltooien.'}
                   </p>
                 </div>
-                <RegisterForm
-                  eventSlug={event.ticket_slug}
-                  cvRequired={cvRequired}
-                  waitlistMode={waitlistMode}
-                />
-              </>
-            ) : (
-              <>
-                <h2 className="serif text-2xl sm:text-[28px] text-ink">
-                  {soldOut && open ? 'Volzet' : 'Niet beschikbaar'}
-                </h2>
-                <p className="mt-3 text-sm leading-6 text-muted">
-                  {soldOut && open
-                    ? 'Dit event is volzet en er is geen wachtlijst geopend.'
-                    : 'Inschrijven voor dit event is momenteel niet mogelijk.'}
-                </p>
-                <Link
-                  to="/afgelopen"
-                  className="mt-6 inline-flex rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-paper/60"
-                >
-                  Bekijk afgelopen events
-                </Link>
-              </>
-            )}
-          </div>
+              }
+            />
+          ) : (
+            <FormCard>
+              <h2 className="serif text-2xl sm:text-[28px] text-ink">
+                {soldOut && open ? 'Volzet' : 'Niet beschikbaar'}
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-muted">
+                {soldOut && open
+                  ? 'Dit event is volzet en er is geen wachtlijst geopend.'
+                  : 'Inschrijven voor dit event is momenteel niet mogelijk.'}
+              </p>
+              <Link
+                to="/afgelopen"
+                className="mt-6 inline-flex rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-paper/60"
+              >
+                Bekijk afgelopen events
+              </Link>
+            </FormCard>
+          )}
         </section>
       </main>
     </PublicLayout>

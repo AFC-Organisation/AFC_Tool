@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ArrowRight, Info, Trash2 } from 'lucide-react';
 import type { Event, EventFormData, EventStatus } from '../../../types/event';
-import { isEditable, getNextStatus, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../../../types/event';
+import { getNextStatus, EVENT_STATUS_LABELS, EVENT_TYPE_LABELS } from '../../../types/event';
 import { EventForm } from '../forms/EventForm';
 import { DataUploadForm } from '../forms/DataUploadForm';
 import { EventDetail } from './EventDetail';
@@ -42,7 +42,6 @@ export function EventDrawer({
   onAddManualFeedback,
   loading,
 }: EventDrawerProps) {
-  const editable = isEditable(event.status);
   const nextStatus = getNextStatus(event.status);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);

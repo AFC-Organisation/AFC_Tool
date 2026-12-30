@@ -222,6 +222,18 @@ Bevat de update een databasemigratie? Run die in de Supabase SQL editor vóór d
 
 Draai na elke migratie `database/security-check.sql`. Geen rijen betekent dat alles in orde is.
 
+### Database van nul opbouwen
+
+Voer `database/schema-post-v2.sql` uit in de SQL editor van een nieuw, leeg Supabase-project. Dat bestand bevat alles, dus de migraties zijn dan niet nodig. Bovenaan staat wat je daarna zelf nog instelt.
+
+Schrijf je een nieuwe migratie, verwerk ze dan ook in `schema-post-v2.sql` en controleer dat lokaal in `frontend/`:
+
+```bash
+npm run db:check
+```
+
+Vergelijken met de echte database kan ook: zie `database/schema-inventory.sql`.
+
 ## 10. Problemen oplossen
 
 | Symptoom | Kijk hier |

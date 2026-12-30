@@ -1,4 +1,4 @@
-import { type LucideIcon, Plus, UploadCloud, BarChart3, FileText } from 'lucide-react';
+import { type LucideIcon, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 

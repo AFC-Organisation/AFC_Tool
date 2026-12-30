@@ -9,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import type { AcademicYearWithEvents } from '../types/academiejaar';
+import type { AcademicYearWithEvents } from '@/types/academiejaar';
 
 interface SetCurrentYearDialogProps {
   year: AcademicYearWithEvents | null;

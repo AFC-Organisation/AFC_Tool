@@ -51,7 +51,7 @@ export function RegistrationDaysBeforeChart({ data }: Props) {
         />
         <Tooltip
           cursor={{ fill: '#f8fafc' }}
-          formatter={(value: number) => [`${value} inschrijvingen`, '']}
+          formatter={(value) => [`${value} inschrijvingen`, '']}
           labelFormatter={(label) => `${label} dag(en) vóór evenement`}
           contentStyle={{
             borderRadius: 8,

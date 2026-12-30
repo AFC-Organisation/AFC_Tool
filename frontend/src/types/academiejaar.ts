@@ -1,7 +1,6 @@
 // Types based on Supabase schema
 
-export type EventType = 'workshop' | 'lezing' | 'project' | 'andere';
-export type EventStatus = 'concept' | 'gepubliceerd' | 'afgerond' | 'geannuleerd';
+import type { EventStatus, EventType } from './event';
 
 export interface AcademicYear {
   id: string;
@@ -13,7 +12,7 @@ export interface AcademicYear {
   deleted_at?: string | null;
 }
 
-export interface Event {
+interface Event {
   id: string;
   academic_year_id: string;
   type: EventType;

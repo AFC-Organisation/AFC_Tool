@@ -81,7 +81,7 @@ export function EmailDomainChart({ data }: EmailDomainChartProps) {
             tickFormatter={(v) => `@${v}`}
           />
           <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f1f5f9' }} />
-          <Bar dataKey="count" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 10, fill: '#94a3b8', formatter: (v: number) => v }}>
+          <Bar dataKey="count" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 10, fill: '#94a3b8' }}>
             {data.map((entry, index) => (
               <Cell
                 key={`cell-${index}`}
